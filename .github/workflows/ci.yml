@@ -63,14 +63,11 @@ jobs:
       - name: Storage-layout drift guard
         run: make storage-check
 
-      # Informational, NOT a gate, matching upstream. `--ir-minimum` currently
-      # fails to compile the vendored T-REX proxy (Yul "too deep in the stack"),
-      # which was silently turning this job red while build, test, the storage
-      # guard and slither all passed. Coverage is a metric, not a safety property.
-      # Re-gate once the Yul stack issue is fixed.
+      # `--ir-minimum` is deliberately NOT used: the IR pipeline cannot compile the
+      # vendored T-REX proxy (Yul "too deep in the stack"), while plain
+      # `forge coverage` compiles and reports fine. A real gate, matching upstream.
       - name: Coverage (summary)
-        continue-on-error: true
-        run: forge coverage --report summary --ir-minimum
+        run: forge coverage --report summary
 
   slither:
     name: slither (static analysis)

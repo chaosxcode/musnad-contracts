@@ -106,9 +106,16 @@ forge test                 # unit + fuzz + invariants (89 unit + invariants; 1 f
 make storage-check         # storage-layout drift guard
 make slither               # static analysis (pip install slither-analyzer)
 make lint                  # solhint (npm i -g solhint)
-forge coverage --report summary --ir-minimum
+forge coverage --report summary   # or: make coverage
 ```
 
 The Sepolia-fork continuity test runs only with `SEPOLIA_RPC_URL` + `IDENTITY_REGISTRY` + `CONTINUITY_DID` set.
-CI: `.github/workflows/ci-contracts.yml` (build + test + coverage + storage-check + slither; solhint
-informational pending triage).
+CI runs exactly the above on every push and pull request: build, test, storage-check, coverage and
+slither (fails on High), with solhint informational pending triage. The workflow is
+`.github/workflows/ci-contracts.yml` in the development repository and
+`.github/workflows/ci.yml` in the published `musnad-contracts` repository; the steps are the same.
+
+Do not add `--ir-minimum` to the coverage command. It is the usual workaround for "stack too deep"
+during coverage instrumentation, but here the IR pipeline is what fails, on the vendored T-REX proxy
+(`Cannot swap Variable expr_8 with Slot RET[convert_contract_IProxy_to_address]`). Plain
+`forge coverage` compiles and reports fine.

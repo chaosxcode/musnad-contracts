@@ -1,0 +1,11 @@
+{
+  "chainId": 84532,
+  "identityRegistry": "0xE7fEB5050E71Eb5Aa6040AE34380B1fF40abA2Ff",
+  "revocationRegistry": "0xd976ce0F0874df9b798814349DbB2D2F67eac54c",
+  "cscaRegistry": "0x2870fFB5C3e173113d804BEe9FC44908d1711be2",
+  "deployer": "0x1B19828f5CAC60e062A0b79C372F65d07D28B919",
+  "identityRegistryImpl": "0xfE4Adf94c49287a642f39a42abbC305a49a9caF9",
+  "revocationRegistryImpl": "0x6d2f148880bB0Ef049c4a39e37679ce91db951eb",
+  "cscaRegistryImpl": "0xB077364fe1D50d46a0E5E225072fE0033d76f16a",
+  "note": "Base Sepolia. The three UUPS proxies were hardened in place by MigrateToRoles (ADR-0072), so the proxy addresses are unchanged and only the implementations moved to the *RolesV2 set recorded above; there was no redeploy and nothing was retired. Implementations read from each proxy's ERC-1967 slot and confirmed on Basescan (IdentityRegistryRolesV2 / RevocationRegistryRolesV2 / CscaRegistryRolesV2); all three answer paused() == false. No lightweightVerifier is deployed on this chain. The credential-gated UniswapV4 demo pool and the ONCHAINID / ERC-3643 access stack also live here; their addresses are operator state (served via the verifier's pool registry) rather than part of this core record."
+}
