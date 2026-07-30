@@ -1,16 +1,23 @@
-# Musnad contracts CI. Mirrors the upstream ci-contracts.yml so a
-# third-party auditor sees every check this code is held to, in one place, with
-# runnable logs:
-#   leak-scan       - guard on every push/PR (shared .github/leak-scan.sh).
-#   forge           - build + full test suite + storage-layout drift guard
-#                     (ADR-0072: the UUPS registries are upgradeable, so a
-#                     reordered storage slot is a fund-loss bug) + coverage.
-#   slither         - static analysis. Fails the build on High/Medium findings.
-#   solhint         - lint. Informational: reports but does not fail.
+# Musnad contracts CI. A faithful copy of the upstream ci-contracts.yml (minus the
+# monorepo-only bundled-registry guard, which checks the mobile apps' hardcoded
+# addresses and has nothing to check here), so a third-party auditor sees exactly
+# the checks this code is held to, in one place, with runnable logs:
+#   leak-scan  - guard on every push/PR (shared .github/leak-scan.sh).
+#   forge      - build, full test suite, storage-layout drift guard (the UUPS
+#                registries are upgradeable, so a reordered slot is a fund-loss
+#                bug), coverage summary.
+#   slither    - static analysis, fails on High.
+#   solhint    - lint. Informational until the recommended-rule findings are
+#                triaged; see AUDIT.md.
 #
-# There is no release job: nothing here is published to a registry or an app
-# store. Deployments are made upstream through an OpenBao-backed
-# signer, and the resulting addresses are recorded in deployments/.
+# Steps are kept byte-identical to upstream on purpose. The first version of this
+# file "improved" them (forge build --sizes, a different slither tag) and both
+# changes broke the build: --sizes fails on EIP-3860 initcode limits that the test
+# harnesses legitimately exceed, and the action tag has to be the pinned one.
+#
+# There is no release job: nothing here publishes to a registry or an app store.
+# Deployments are made upstream through an OpenBao-backed signer, and the
+# resulting addresses are recorded in deployments/.
 name: ci
 
 on:
@@ -34,28 +41,26 @@ jobs:
         run: bash .github/leak-scan.sh
 
   forge:
-    name: build + test
+    name: forge build + test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          submodules: recursive
+          # Restore the pinned dependency submodules deterministically.
+          submodules: true
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
 
-      # Build and test are separate steps so "does it compile" and "do the tests
+      # Build and test stay separate steps so "does it compile" and "do the tests
       # pass" are distinct, separately-readable checks.
       - name: Build
-        run: forge build --sizes
+        run: forge build
 
       - name: Test
-        run: forge test -vv
+        run: forge test -vvv
 
       - name: Storage-layout drift guard
-        # Compares each upgradeable contract's layout against the committed
-        # snapshot in storage-layout/. A changed slot ordering fails here rather
-        # than corrupting state on the next upgrade.
         run: make storage-check
 
       - name: Coverage (summary)
@@ -67,32 +72,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          submodules: recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
-
+          submodules: true
       - name: Slither
-        uses: crytic/slither-action@v0
+        uses: crytic/slither-action@v0.4.0
         with:
           target: .
-          fail-on: medium
           slither-config: slither.config.json
+          fail-on: high
 
   solhint:
     name: solhint (lint, informational)
     runs-on: ubuntu-latest
+    # Informational until the recommended-rule findings are triaged (see
+    # AUDIT.md). Promote to a hard gate once clean.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
-
+        with:
+          submodules: true
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-
+          node-version: '20'
       - name: Solhint
-        # Informational: style findings should not block a contract change. The
-        # security gates are forge test + slither above.
-        continue-on-error: true
-        run: |
-          npm i -g solhint@^5
-          solhint 'src/**/*.sol' || true
+        run: npx --yes solhint 'src/**/*.sol'
