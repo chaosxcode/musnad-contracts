@@ -1,0 +1,19 @@
+# Foundry
+out/
+cache/
+broadcast/
+
+# Forge dependencies are tracked as pinned git submodules (see the
+# repo-root .gitmodules), NOT ignored: a fresh clone restores them
+# deterministically via `git submodule update --init --recursive`.
+# Do not re-add `lib/` here.
+
+# Local Anvil deployments (per repo .gitignore; sepolia.json IS committed)
+deployments/31337.json
+
+# Etherscan API key for `forge verify-contract` (secret, never commit).
+# Sourced manually before running verification; not auto-loaded by forge.
+.env.etherscan
+
+# Locally-fetched solc binaries (svm-managed; not vendored)
+.solc/

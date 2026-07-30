@@ -1,0 +1,98 @@
+# Musnad contracts CI. Mirrors the upstream ci-contracts.yml so a
+# third-party auditor sees every check this code is held to, in one place, with
+# runnable logs:
+#   leak-scan       - guard on every push/PR (shared .github/leak-scan.sh).
+#   forge           - build + full test suite + storage-layout drift guard
+#                     (ADR-0072: the UUPS registries are upgradeable, so a
+#                     reordered storage slot is a fund-loss bug) + coverage.
+#   slither         - static analysis. Fails the build on High/Medium findings.
+#   solhint         - lint. Informational: reports but does not fail.
+#
+# There is no release job: nothing here is published to a registry or an app
+# store. Deployments are made upstream through an OpenBao-backed
+# signer, and the resulting addresses are recorded in deployments/.
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  leak-scan:
+    name: leak scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Leak scan
+        # This repo legitimately ships the contracts tree, so smart-contracts is
+        # dropped from the forbidden-path set (see leak-scan.sh).
+        env:
+          LEAK_SCAN_INSCOPE: smart-contracts
+        run: bash .github/leak-scan.sh
+
+  forge:
+    name: build + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      # Build and test are separate steps so "does it compile" and "do the tests
+      # pass" are distinct, separately-readable checks.
+      - name: Build
+        run: forge build --sizes
+
+      - name: Test
+        run: forge test -vv
+
+      - name: Storage-layout drift guard
+        # Compares each upgradeable contract's layout against the committed
+        # snapshot in storage-layout/. A changed slot ordering fails here rather
+        # than corrupting state on the next upgrade.
+        run: make storage-check
+
+      - name: Coverage (summary)
+        run: forge coverage --report summary --ir-minimum
+
+  slither:
+    name: slither (static analysis)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Slither
+        uses: crytic/slither-action@v0
+        with:
+          target: .
+          fail-on: medium
+          slither-config: slither.config.json
+
+  solhint:
+    name: solhint (lint, informational)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Solhint
+        # Informational: style findings should not block a contract change. The
+        # security gates are forge test + slither above.
+        continue-on-error: true
+        run: |
+          npm i -g solhint@^5
+          solhint 'src/**/*.sol' || true

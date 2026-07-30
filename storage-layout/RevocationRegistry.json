@@ -1,0 +1,42 @@
+[
+  {
+    "astId": 2398,
+    "contract": "src/RevocationRegistry.sol:RevocationRegistry",
+    "label": "identityRegistry",
+    "offset": 0,
+    "slot": "0",
+    "type": "t_contract(IIdentityRegistry)3210"
+  },
+  {
+    "astId": 2402,
+    "contract": "src/RevocationRegistry.sol:RevocationRegistry",
+    "label": "_currentEpoch",
+    "offset": 0,
+    "slot": "1",
+    "type": "t_mapping(t_string_memory_ptr,t_uint256)"
+  },
+  {
+    "astId": 2409,
+    "contract": "src/RevocationRegistry.sol:RevocationRegistry",
+    "label": "_rootHistory",
+    "offset": 0,
+    "slot": "2",
+    "type": "t_mapping(t_string_memory_ptr,t_mapping(t_uint256,t_struct(RootRecord)2395_storage))"
+  },
+  {
+    "astId": 2413,
+    "contract": "src/RevocationRegistry.sol:RevocationRegistry",
+    "label": "_revoked",
+    "offset": 0,
+    "slot": "3",
+    "type": "t_mapping(t_bytes32,t_bool)"
+  },
+  {
+    "astId": 2418,
+    "contract": "src/RevocationRegistry.sol:RevocationRegistry",
+    "label": "__gap",
+    "offset": 0,
+    "slot": "4",
+    "type": "t_array(t_uint256)50_storage"
+  }
+]

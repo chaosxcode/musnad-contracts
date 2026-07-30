@@ -1,0 +1,39 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+# No hard solc pin: the Musnad registries pin `pragma 0.8.24` (exact) while the Uniswap v4
+# hook stack (uniswap-hooks BaseHook) requires ^0.8.26, so Foundry auto-selects a compatible
+# solc per compilation unit. evm_version stays cancun (both 0.8.24 and 0.8.26 support it).
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+ffi = true                # required for elabify-core compute-root cross-validation
+fs_permissions = [
+  { access = "read",      path = "./out" },
+  { access = "read-write", path = "./deployments" },
+]
+verbosity = 2
+
+[profile.ci]
+verbosity = 4
+fuzz = { runs = 256 }     # Phase 0 best-effort; M3 proper raises to 10_000
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 64
+depth = 32
+fail_on_revert = false
+
+[etherscan]
+# One Etherscan V2 key covers all chains (Sepolia + Base Sepolia), key at .env.etherscan.
+sepolia       = { key = "${ETHERSCAN_API_KEY}", chain = "sepolia"      }
+base-sepolia  = { key = "${ETHERSCAN_API_KEY}", chain = "base-sepolia" }
+
+[rpc_endpoints]
+anvil   = "http://127.0.0.1:8545"
+sepolia = "${SEPOLIA_RPC_URL}"

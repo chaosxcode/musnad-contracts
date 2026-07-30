@@ -1,0 +1,32 @@
+# NOTICE: third-party attributions
+
+The Musnad contracts in `src/` are **MIT** (see each file's SPDX header);
+the repository is dual Apache-2.0 / MIT (see LICENSE, LICENSE.md).
+
+## Copyleft: read this before vendoring
+
+Two directories are **GPL-3.0** and are vendored as plain directories (not
+submodules), with their OpenZeppelin import prefixes rewritten so OZ 4.8.3 can
+coexist with OZ 5.x in one build. No contract logic was changed. See
+`lib/VENDORED.md` for the exact upstream commits and the modification.
+
+- `lib/onchain-id` — github.com/onchain-id/solidity, **GPL-3.0**
+- `lib/erc3643`   — github.com/ERC-3643/ERC-3643, **GPL-3.0**
+
+Two files import them and are therefore themselves GPL-3.0 (their SPDX headers
+say so): `script/DeployOnchainIdStack.s.sol` and
+`test/OnchainIdStackHarness.sol`. Both are tooling, not deployed contracts.
+**No contract in `src/` imports GPL code**: `OnchainIdAccessGate.sol` reads the
+ERC-3643 registry through its own minimal interface, so the deployed Musnad
+contracts stay MIT.
+
+## Permissive dependencies
+
+- `lib/oz-v4`, `lib/oz-v4-upgradeable` — OpenZeppelin v4.8.3, MIT (vendored, pristine)
+- `lib/openzeppelin-contracts{,-upgradeable}` — OpenZeppelin 5.x, MIT (submodule)
+- `lib/v4-core`, `lib/v4-periphery` — Uniswap v4, MIT / BUSL-1.1 (submodule; check each)
+- `lib/uniswap-hooks` — OpenZeppelin, MIT (submodule)
+- `lib/forge-std` — Foundry, Apache-2.0 / MIT (submodule)
+
+Uniswap v4-core carries BUSL-1.1 in places. It is a build/test dependency of the
+credential-gated pool hook here; check its own LICENSE before reusing it.

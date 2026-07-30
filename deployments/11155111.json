@@ -1,0 +1,13 @@
+{
+  "chainId": 11155111,
+  "identityRegistry": "0xA228871E831F5AB6d220ce953c6A60D4F9a90d88",
+  "revocationRegistry": "0x2dC725379FCEb2611a646ED0b163c1E8E28E3579",
+  "lightweightVerifier": "0xD8862c496B4E30a5F91BB4db65EAe34ACfC8E968",
+  "deployer": "0x1B19828f5CAC60e062A0b79C372F65d07D28B919",
+  "deployedAt": 1778000592,
+  "identityRegistryImpl": "0xFb1169ce3c24247AA307EC78B6bF750883E0Eda7",
+  "revocationRegistryImpl": "0xfF8b1e7C19eCdc1640049B56Af351Ca5e5ca28C5",
+  "cscaRegistry": "0x945F8a5e74E6f3C7D841F65F929c35a26538F372",
+  "cscaRegistryImpl": "0x7a19Ad21E54f77398Bc65cc056fB1CEa86AE5580",
+  "note": "ADR-0072 hardened UUPS redeploy (2026-07-30): roles + pause + rescue. Retired non-upgradeable originals: identity 0x8ca4260A49F4B05c652F926Cc402D909CA0881dB, revocation 0x56CCaCEf210fc24007a8C327C10540Ea0d5ac52A, lightweightVerifier 0xE7fEB5050E71Eb5Aa6040AE34380B1fF40abA2Ff. cscaRegistry was MigrateToRoles (proxy address unchanged); its live impl CscaRegistryRolesV2 is recorded above because it was previously undocumented. All Sepolia contracts here, plus the retired trio and the ONCHAINID/ERC-3643 stack, verified on Etherscan as of 2026-07-30."
+}

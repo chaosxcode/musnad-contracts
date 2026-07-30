@@ -1,0 +1,26 @@
+[
+  {
+    "astId": 2390,
+    "contract": "src/CscaRegistry.sol:CscaRegistry",
+    "label": "_certs",
+    "offset": 0,
+    "slot": "0",
+    "type": "t_mapping(t_bytes32,t_struct(CscaRecord)3019_storage)"
+  },
+  {
+    "astId": 2393,
+    "contract": "src/CscaRegistry.sol:CscaRegistry",
+    "label": "_count",
+    "offset": 0,
+    "slot": "1",
+    "type": "t_uint256"
+  },
+  {
+    "astId": 2398,
+    "contract": "src/CscaRegistry.sol:CscaRegistry",
+    "label": "__gap",
+    "offset": 0,
+    "slot": "2",
+    "type": "t_array(t_uint256)50_storage"
+  }
+]

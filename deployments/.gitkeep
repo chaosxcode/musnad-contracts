@@ -1,0 +1,3 @@
+# Deploy.s.sol writes <chainId>.json files here.
+# - 31337.json (Anvil) is gitignored.
+# - 11155111.json (Sepolia) IS committed once Phase 0 deploys to Sepolia.

@@ -1,0 +1,12 @@
+@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/
+@openzeppelin/contracts-upgradeable/=lib/openzeppelin-contracts-upgradeable/contracts/
+forge-std/=lib/forge-std/src/
+@uniswap/v4-core/=lib/v4-core/
+@uniswap/v4-periphery/=lib/v4-periphery/
+@openzeppelin/uniswap-hooks/=lib/uniswap-hooks/
+solmate/=lib/v4-core/lib/solmate/
+permit2/=lib/v4-periphery/lib/permit2/
+@onchain-id/solidity/=lib/onchain-id/
+@erc3643/=lib/erc3643/contracts/
+@oz4/=lib/oz-v4/contracts/
+@ozup4/=lib/oz-v4-upgradeable/contracts/
