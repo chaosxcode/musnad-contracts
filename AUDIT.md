@@ -220,6 +220,18 @@ make lint                  # solhint (npm i -g solhint)
 make ci                    # everything above except slither/solhint
 ```
 
+**Two bytecode hashes, and only one gates.** `bytecode-hashes.json` records a `codegen`
+hash (creation bytecode with the trailing solc metadata CBOR removed) and a `withMetadata`
+hash (the full creation bytecode). The gate is `codegen`; `withMetadata` differences are
+reported and do not fail. The reason is not a convenience: the metadata CBOR holds the IPFS
+hash of the metadata JSON, which covers source paths and compiler settings, so the full hash
+is reproducible only when the build ENVIRONMENT matches as well. Gating on it asserted
+something this repository cannot guarantee for a third party, and it failed on CI for all ten
+contracts at once while passing locally. Gating on `codegen` asserts what the claim below
+actually needs: the instructions a deployer broadcasts came from this source. The cost, stated
+so nobody is surprised by it, is that a build made elsewhere verifies on a block explorer as a
+*partial* match rather than a full one, and a comment-only edit no longer moves the golden.
+
 `make solc-check` and `make bytecode-check` are what make this repository's central
 claim checkable. `foundry.toml` pins no `solc`, because the Musnad core pins an exact
 0.8.24 while the hook stack requires ^0.8.26 and the vendored Tokeny stack pins 0.8.17,

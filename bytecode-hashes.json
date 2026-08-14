@@ -1,12 +1,27 @@
 {
-  "IdentityRegistry": "0x57d8344f5a4bf5f61bd54595a001be858d588803d84f4aa207ea90c45a73bcce",
-  "RevocationRegistry": "0xaa644a49303acd825754d0daff80d4082ceb920eb380eb8751b7c7e0fdb23e61",
-  "CscaRegistry": "0xb05b133009b1baac3c57fbd897fdb849f0e015d9bd8b5153b6f9e121a8a98005",
-  "LightweightVerifier": "0x86d06b0d78fa33def211452362e332d5ce7d90ae778e4c163636389a18185cbc",
-  "PoolAccessRegistry": "0x6e045b50fbf41eea2e603daeb6ca5c361dd223e14a149297486fdfec4ff7418b",
-  "OnchainIdAccessGate": "0xccf201d4639fe3dc374acfe7c71e4f160e3c906668f0a6e1d9b2cb9eb475c1fa",
-  "MusnadAccessHook": "0xd996c5912c188065b8f5eb70fde0bac05b634c06b942c08a0bfe872048fcba54",
-  "IdentityRegistryRolesV2": "0x5f4e42bca10fab0fcb766b28746555200de5be54e93eac85347e79d1ccc0d571",
-  "RevocationRegistryRolesV2": "0xe3410375d14107005796610e7ce0220137d4150c6513c2c82024b9d29e1ccb45",
-  "CscaRegistryRolesV2": "0x2eb9add47fe7ba4f3ca2594dbaabb0205cc213dba7c9c4d1c26ca75819860ac7"
+  "_note": "codegen = metadata-stripped creation bytecode (GATED). withMetadata = full creation bytecode (informational; environment-dependent). See the header of script/check-bytecode-hashes.sh.",
+  "codegen": {
+    "IdentityRegistry": "0xed5649a934a2c506ee0e0473fab4923c77efc82d383d2d5a2ec94e688cdd4488",
+    "RevocationRegistry": "0x8afc6cf91f56d7908d1b9ebbd06962ff0ff1bdb84ee34d1d5a48531a03131de6",
+    "CscaRegistry": "0x5aaa8195e89a29fc1ab1f94384b6a6fe07cdae049cae5bfbb3375c9b54291ea7",
+    "LightweightVerifier": "0xcc6cb2550b6bfd25a1a26226327b776999d6aa805933efa9c5e273f87ca8dfc6",
+    "PoolAccessRegistry": "0xc903a93137985b1d58abf5d1aa09416a69bdf5d137e9ed5b7cf4f398fabb0011",
+    "OnchainIdAccessGate": "0xbee14a654c0874a1f6573aa0a80031570191223ecfd273c7f0f9236a4b3aa2b6",
+    "MusnadAccessHook": "0xe28aa2f42d6be71590eccb4b8026f9d3f9216322d8a39cda17d99386002ad2b6",
+    "IdentityRegistryRolesV2": "0xd0d141762b63ecc354ad7016bc1965a12d1dc980a9ce1ae255ea893af0dc887f",
+    "RevocationRegistryRolesV2": "0x4812c524224d7c9ca023d0dee439de4af56530d924a95699d460b11fbded3310",
+    "CscaRegistryRolesV2": "0xc51ab73aea955837846f1f60c4e73d2b498cfa30b999b9e4fb0e55ceed2ac758"
+  },
+  "withMetadata": {
+    "IdentityRegistry": "0x57d8344f5a4bf5f61bd54595a001be858d588803d84f4aa207ea90c45a73bcce",
+    "RevocationRegistry": "0xaa644a49303acd825754d0daff80d4082ceb920eb380eb8751b7c7e0fdb23e61",
+    "CscaRegistry": "0xb05b133009b1baac3c57fbd897fdb849f0e015d9bd8b5153b6f9e121a8a98005",
+    "LightweightVerifier": "0x86d06b0d78fa33def211452362e332d5ce7d90ae778e4c163636389a18185cbc",
+    "PoolAccessRegistry": "0x6e045b50fbf41eea2e603daeb6ca5c361dd223e14a149297486fdfec4ff7418b",
+    "OnchainIdAccessGate": "0xccf201d4639fe3dc374acfe7c71e4f160e3c906668f0a6e1d9b2cb9eb475c1fa",
+    "MusnadAccessHook": "0xd996c5912c188065b8f5eb70fde0bac05b634c06b942c08a0bfe872048fcba54",
+    "IdentityRegistryRolesV2": "0x5f4e42bca10fab0fcb766b28746555200de5be54e93eac85347e79d1ccc0d571",
+    "RevocationRegistryRolesV2": "0xe3410375d14107005796610e7ce0220137d4150c6513c2c82024b9d29e1ccb45",
+    "CscaRegistryRolesV2": "0x2eb9add47fe7ba4f3ca2594dbaabb0205cc213dba7c9c4d1c26ca75819860ac7"
+  }
 }
