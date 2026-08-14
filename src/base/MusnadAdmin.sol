@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// Bounded, not exact: this base is now shared between the 0.8.24 registry unit
+// (PoolAccessRegistry) and the 0.8.26 hook unit (MusnadAccessHook, whose
+// BaseHook dependency forces 0.8.26). An exact pin here would make one of those
+// two units unsatisfiable. The upper bound is what stops the range floating, so
+// each unit still resolves deterministically.
+pragma solidity >=0.8.24 <0.8.27;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";

@@ -114,7 +114,9 @@ contract OnchainIdAccessGateTest is Test {
         address hookAddr = address(uint160(Hooks.BEFORE_SWAP_FLAG));
         deployCodeTo(
             "MusnadAccessHook.sol:MusnadAccessHook",
-            abi.encode(IPoolManager(address(this)), IPoolAccessGate(address(gate))),
+            abi.encode(
+                IPoolManager(address(this)), IPoolAccessGate(address(gate)), address(this)
+            ),
             hookAddr
         );
         MusnadAccessHook hook = MusnadAccessHook(hookAddr);
@@ -128,13 +130,13 @@ contract OnchainIdAccessGateTest is Test {
         });
         SwapParams memory params = SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0});
 
-        // Verified human (tx.origin = alice) swaps.
-        vm.prank(address(this), alice);
-        hook.beforeSwap(address(0x1111), key, params, "");
+        // The verified human settles their own swap and is allowed. Identity comes
+        // from `sender`, so alice is passed there rather than pranked as tx.origin.
+        hook.beforeSwap(alice, key, params, "");
 
-        // Unverified (tx.origin = mallory) reverts.
-        vm.prank(address(this), mallory);
+        // An unverified settler is rejected, whoever signed the transaction.
+        vm.prank(address(this), alice);
         vm.expectRevert(abi.encodeWithSelector(MusnadAccessHook.NotAllowed.selector, mallory));
-        hook.beforeSwap(address(0x1111), key, params, "");
+        hook.beforeSwap(mallory, key, params, "");
     }
 }

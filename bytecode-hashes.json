@@ -7,7 +7,7 @@
     "LightweightVerifier": "0xcc6cb2550b6bfd25a1a26226327b776999d6aa805933efa9c5e273f87ca8dfc6",
     "PoolAccessRegistry": "0xc903a93137985b1d58abf5d1aa09416a69bdf5d137e9ed5b7cf4f398fabb0011",
     "OnchainIdAccessGate": "0xbee14a654c0874a1f6573aa0a80031570191223ecfd273c7f0f9236a4b3aa2b6",
-    "MusnadAccessHook": "0xe28aa2f42d6be71590eccb4b8026f9d3f9216322d8a39cda17d99386002ad2b6",
+    "MusnadAccessHook": "0xa20651cc518aed647dfe9beb0d277e225445d0c227242459f4ee9cde693e5d26",
     "IdentityRegistryRolesV2": "0xd0d141762b63ecc354ad7016bc1965a12d1dc980a9ce1ae255ea893af0dc887f",
     "RevocationRegistryRolesV2": "0x4812c524224d7c9ca023d0dee439de4af56530d924a95699d460b11fbded3310",
     "CscaRegistryRolesV2": "0xc51ab73aea955837846f1f60c4e73d2b498cfa30b999b9e4fb0e55ceed2ac758"
@@ -17,9 +17,9 @@
     "RevocationRegistry": "0x15c23c8cca3c6862c92dfcf1828685da32b49405ee5e2f2c88b6428ac8d52d46",
     "CscaRegistry": "0x60d9a03574d4966d9c2248ac9b5c8070c626e6ebaa765eaefeb4a4729b93b4f5",
     "LightweightVerifier": "0x94eff6c6fd0cc05c581e27cd3a3ecdcaee11a2d67c3b0d7dca009ef6fde82087",
-    "PoolAccessRegistry": "0x152b40afc4e82ef26621ed81210b962049afb0881b0f5e30dbabc86288d7b731",
+    "PoolAccessRegistry": "0x2311c00b54b87a16bb85d3bf1f4773e805c66dd674ceb19dc3954efee1b4d469",
     "OnchainIdAccessGate": "0xa18658926f503dc7a2bb58b38995387b858ae936d85d72b285b519a04699f6e0",
-    "MusnadAccessHook": "0x90a5f388f276cbdd46bb6385ec75d1ba0680cf252aaa2626b4391f0a7175431e",
+    "MusnadAccessHook": "0x3057988987fa96f5e1e04240cc67f8a19fef9a743fe233b5392c6980e1600ed4",
     "IdentityRegistryRolesV2": "0x8639a3d2ed51633b8573082a5c120cde1ac6669c18a84132e66737cc92b96e6a",
     "RevocationRegistryRolesV2": "0xfc9bea93c15b145c5851fce433e7d8d226059feeb20a8c5510783074568f5164",
     "CscaRegistryRolesV2": "0x849d77ffbce4efac901007c172d88058552ed34ab4b5f2e963b1921e692539b3"

@@ -7,98 +7,126 @@ import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {MusnadAdmin} from "./base/MusnadAdmin.sol";
 import {IPoolAccessGate} from "./interfaces/IPoolAccessGate.sol";
 
 /// @title MusnadAccessHook
-/// @notice A Uniswap v4 `beforeSwap` hook that permits a swap only when the swapper is an
-///         allowed address in an [IPoolAccessGate] (a verified, non-sanctioned passport-backed
-///         holder who proved control of that EVM address). Any other swap reverts.
-/// @dev    Specification: the UniswapV4 credential-gated pool ADR.
+/// @notice A Uniswap v4 `beforeSwap` hook that permits a swap only when the party
+///         settling it is an allowed address in an [IPoolAccessGate] (a verified,
+///         non-sanctioned passport-backed holder who proved control of that EVM
+///         address). Any other swap reverts.
+/// @dev    Specification: the UniswapV4 credential-gated pool ADR, and ADR-0081 for
+///         the identity model below.
 ///
-///         Identity source (important): in v4 the `sender` passed to `beforeSwap` is the
-///         ROUTER that called `PoolManager.swap` (PoolSwapTest / Universal Router), not the end
-///         user, and `hookData` is caller-controlled. Neither is a trustworthy identity. For the
-///         retail pilot we therefore gate on `tx.origin`: the EOA that signed the swap is the
-///         address the verifier granted.
+///         WHAT THIS REPLACED, and why the replacement is not the one that was
+///         planned. The pilot gated on `tx.origin`, which failed both ways: it
+///         DENIED credentialed users under ERC-4337 and EIP-7702 (where `tx.origin`
+///         is the bundler or relayer), and it GRANTED for the whole call tree, so any
+///         contract a granted holder called could swap here for an ungranted third
+///         party. ADR-0077 recorded the fix as a verifier-signed EIP-712 attestation
+///         in `hookData` bound to (poolId, swapper, deadline, nonce).
 ///
-///         KNOWN DEFECT, not merely a limitation. Earlier revisions described this as an
-///         "accepted caveat" that does not support smart-contract wallets. That understates it
-///         in both directions, and both are exercised by MusnadAccessHookOrigin.t.sol:
+///         That design does not work, and it is worth saying why rather than quietly
+///         shipping something else. `beforeSwap` cannot observe who RECEIVES a swap.
+///         A signed attestation naming a swapper proves that party was verified and
+///         authorised something; it does not stop a different party from being the
+///         one whose balance actually moves. It is bearer paper in public calldata.
+///         It would also have put the verifier's signing key on the hot path of every
+///         swap, and required nonce writes, making the gate stateful for no gain.
 ///
-///           1. FALSE NEGATIVE. Under ERC-4337 bundling and EIP-7702 sponsored or relayed
-///              flows, `tx.origin` is the bundler or relayer, not the account the verifier
-///              granted. A correctly credentialed user is DENIED. EIP-7702 is live on the
-///              chains this pilot deploys to, so this is present behaviour, not a future
-///              concern.
-///           2. FALSE POSITIVE. `tx.origin` authorises the entire call tree, not one swap. Any
-///              contract a granted EOA calls can, inside that same transaction, swap in the
-///              gated pool on behalf of an ungranted third party and with that third party's
-///              tokens. The grant leaks to anything the holder touches while transacting.
+///         What `beforeSwap` CAN observe is `sender`: the account that called
+///         `PoolManager.swap`, and therefore the account that takes and settles the
+///         deltas. Identity has to come from there. So:
 ///
-///         A production build must not carry this shape. The replacement is a verifier-signed
-///         EIP-712 access attestation in `hookData`, bound to (poolId, swapper, deadline,
-///         nonce), with an allowlisted compliant-router fallback authenticating on `sender`.
-///         That is deliberately NOT built here: this pilot hook is CREATE2 salt-mined and is
-///         not being re-mined in this release.
+///           1. `gate.isAllowed(sender)`. The settling party is itself verified. This
+///              covers an EOA, and covers ERC-4337 / EIP-7702 accounts swapping
+///              through their own execution, because nothing here reads `tx.origin`.
+///           2. `sender` is an allowlisted compliant router AND the `user` it reports
+///              in `hookData` is verified. Routers cannot be authenticated by the
+///              protocol, so this is explicit, governed trust: an allowlisted router
+///              is trusted to report its caller truthfully and to have authenticated
+///              them. Add only routers under our control or reviewed for that.
 ///
-///         `onlyPoolManager` is enforced by `BaseHook`'s external `beforeSwap` wrapper (the Cork
-///         Protocol lesson). The deployed address must carry the `BEFORE_SWAP_FLAG` bit, which
-///         `BaseHook`'s constructor validates, so the hook is deployed at a CREATE2-mined salt.
-contract MusnadAccessHook is BaseHook, ReentrancyGuard {
-    using SafeERC20 for IERC20;
+///         Anything else reverts, which is the fix to the false positive: a contract a
+///         granted holder happens to call is neither verified itself nor an allowlisted
+///         router, so it cannot ride along on that holder's transaction.
+///
+///         WHICH PATH ACTUALLY FIRES. Case 2 is the normal one for anybody using a
+///         router, because the router settles and the hook cannot see behind it: a
+///         verified human swapping through an un-allowlisted router IS refused, and
+///         `MusnadAccessHookIntegration.t.sol` shows that against a real swap. Case 1
+///         is for accounts that settle for themselves. A pool therefore needs a router
+///         that authenticates its caller and passes them in `hookData`; without one,
+///         retail cannot trade here at all.
+///
+///         Pause is a real kill switch here, not an administrative one. A paused hook
+///         reverts EVERY swap, compliant or not, which for a regulated pool is the
+///         correct break-glass: halting trading is the safe direction.
+///
+///         `onlyPoolManager` is enforced by `BaseHook`'s external `beforeSwap` wrapper
+///         (the Cork Protocol lesson). The deployed address must carry the
+///         `BEFORE_SWAP_FLAG` bit, which `BaseHook`'s constructor validates, so the
+///         hook is deployed at a CREATE2-mined salt.
+contract MusnadAccessHook is BaseHook, MusnadAdmin {
+    /// @notice Role permitted to add and remove compliant routers. Separate from
+    ///         DEFAULT_ADMIN so the operational act of allowlisting a router does not
+    ///         require the key that can also rescue funds and manage roles.
+    bytes32 public constant ROUTER_ADMIN_ROLE = keccak256("ROUTER_ADMIN_ROLE");
 
     /// @notice The access gate consulted on every swap.
     IPoolAccessGate public immutable gate;
 
-    /// @notice The address permitted to rescue tokens mistakenly sent here. Set to
-    ///         the deployer; a production deploy should run from the ops multisig
-    ///         (ADR-0072). The hook never custodies pool funds, so this is a
-    ///         belt-and-suspenders recovery for misdirected transfers only.
-    address public immutable rescuer;
+    /// @notice Routers trusted to report their caller truthfully in `hookData`.
+    /// @dev The protocol cannot verify this claim, so entries here are trust
+    ///      decisions. A malicious or buggy entry can admit any address to the pool.
+    mapping(address => bool) public isCompliantRouter;
 
-    /// @notice Thrown (reverting the swap) when the swapper is not an allowed address.
+    /// @notice Thrown (reverting the swap) when the settling party is not allowed and
+    ///         no allowlisted router vouched for a verified user.
     error NotAllowed(address account);
-    /// @notice Thrown when a non-rescuer calls `rescueERC20`.
-    error NotRescuer();
-    /// @notice Thrown when a zero address is passed where one is not permitted.
-    error ZeroAddress();
+    /// @notice Thrown when an allowlisted router supplied no `hookData`, so there is
+    ///         no user to check. Distinct from [NotAllowed] because it is an
+    ///         integration error in the router, not a compliance decision.
+    error MissingSwapperData();
 
-    /// @notice Emitted when ERC-20 tokens are rescued off this hook.
-    /// @param token The ERC-20 contract, indexed.
-    /// @param to Recipient of the rescue, indexed.
-    /// @param amount Amount transferred.
-    event TokenRescued(address indexed token, address indexed to, uint256 amount);
+    /// @notice Emitted when a router is added to or removed from the allowlist.
+    /// @param router The router address, indexed.
+    /// @param allowed True when added, false when removed.
+    event CompliantRouterSet(address indexed router, bool allowed);
 
-    constructor(IPoolManager _poolManager, IPoolAccessGate _gate) BaseHook(_poolManager) {
-        // Both are immutable, so a mistake here is only fixable by re-mining the
-        // CREATE2 salt and re-deploying. OnchainIdAccessGate already guards its
-        // own immutable this way; this matches it.
+    /// @notice Deploy the hook against a pool manager and an access gate.
+    /// @dev Both `gate` and the admin are effectively permanent: `gate` is immutable,
+    ///      and the address of this contract encodes its hook permissions, so any
+    ///      change means re-mining a CREATE2 salt and re-pointing the pool.
+    /// @param _poolManager The v4 PoolManager this hook serves.
+    /// @param _gate The access gate. Must be non-zero (`ZeroAddress`).
+    /// @param admin Receives DEFAULT_ADMIN, PAUSER and ROUTER_ADMIN. Should be the ops
+    ///        multisig in production (ADR-0072), not a deployer EOA.
+    constructor(IPoolManager _poolManager, IPoolAccessGate _gate, address admin)
+        BaseHook(_poolManager)
+    {
         if (address(_gate) == address(0)) revert ZeroAddress();
+        if (admin == address(0)) revert ZeroAddress();
         gate = _gate;
-        rescuer = msg.sender;
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
+        _grantRole(PAUSER_ROLE, admin);
+        _grantRole(ROUTER_ADMIN_ROLE, admin);
     }
 
-    /// @notice Return ERC-20 `token` mistakenly sent to this hook to `to`. Rescuer only.
-    /// @dev The hook holds no funds by design (beforeSwap-only, no custody), so this
-    ///      exists solely to recover misdirected transfers. It is NOT wired into the
-    ///      already-deployed pilot hook (whose address is CREATE2 salt-mined); it ships
-    ///      in source for the next hook deploy (ADR-0072).
-    ///      `nonReentrant` and the zero-address guard bring this in line with both
-    ///      admin bases, which had them and this did not. Neither is exploitable
-    ///      here (re-entry would need `msg.sender == rescuer`), but a rescue that
-    ///      silently burns the tokens it was meant to recover is a poor safety
-    ///      valve, and an inconsistent one is worse than either.
-    /// @param token The ERC-20 to return.
-    /// @param to Recipient. Must be non-zero (`ZeroAddress`).
-    /// @param amount Amount to transfer.
-    function rescueERC20(IERC20 token, address to, uint256 amount) external nonReentrant {
-        if (msg.sender != rescuer) revert NotRescuer();
-        if (to == address(0)) revert ZeroAddress();
-        token.safeTransfer(to, amount);
-        emit TokenRescued(address(token), to, amount);
+    /// @notice Add or remove a router from the compliant-router allowlist.
+    /// @dev ROUTER_ADMIN_ROLE. Deliberately NOT paused-gated: removing a router that
+    ///      is misbehaving is an incident response, and pausing the hook already stops
+    ///      all trading, so the two should not be able to block each other.
+    /// @param router The router to allowlist or remove. Must be non-zero.
+    /// @param allowed True to trust it, false to stop trusting it. Removal takes
+    ///        effect on the next swap; nothing is retroactive.
+    function setCompliantRouter(address router, bool allowed)
+        external
+        onlyRole(ROUTER_ADMIN_ROLE)
+    {
+        if (router == address(0)) revert ZeroAddress();
+        isCompliantRouter[router] = allowed;
+        emit CompliantRouterSet(router, allowed);
     }
 
     /// @inheritdoc BaseHook
@@ -121,20 +149,48 @@ contract MusnadAccessHook is BaseHook, ReentrancyGuard {
         });
     }
 
-    /// @dev Reverts the swap unless the signing EOA is currently allowed. Returns a zero
-    ///      BeforeSwapDelta + zero fee override (this hook only gates; it does not alter pricing).
-    function _beforeSwap(address, PoolKey calldata, SwapParams calldata, bytes calldata)
-        internal
-        view
-        override
-        returns (bytes4, BeforeSwapDelta, uint24)
-    {
-        // tx.origin gating is a KNOWN DEFECT retained for the pilot, not an accepted
-        // caveat: it denies credentialed users under ERC-4337/EIP-7702 sponsored
-        // flows, and it grants for the whole call tree. See the contract NatSpec for
-        // both directions and the replacement design. Do not copy this pattern.
-        // slither-disable-next-line tx-origin
-        if (!gate.isAllowed(tx.origin)) revert NotAllowed(tx.origin);
+    /// @dev Reverts the swap unless the settling party is allowed, either directly or
+    ///      through an allowlisted router that names a verified user. Returns a zero
+    ///      BeforeSwapDelta and zero fee override: this hook only gates, it does not
+    ///      alter pricing.
+    ///
+    ///      Stays `view`. The gate is on-chain state already, so there is nothing to
+    ///      consume and no nonce to burn, which is what keeps this inside the gas
+    ///      budget an on-chain consumer can afford.
+    function _beforeSwap(
+        address sender,
+        PoolKey calldata,
+        SwapParams calldata,
+        bytes calldata hookData
+    ) internal view override returns (bytes4, BeforeSwapDelta, uint24) {
+        _authorize(sender, hookData);
         return (BaseHook.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
+    }
+
+    /// @dev The whole access decision, factored out so it can be exercised directly.
+    /// @param sender The account that called `PoolManager.swap` and will settle the
+    ///        deltas. This, and never `tx.origin`, is the identity anchor.
+    /// @param hookData When `sender` is an allowlisted router, an abi-encoded `address`
+    ///        naming the user it is acting for. Ignored otherwise, so a verified
+    ///        swapper is never blocked by junk in this field.
+    function _authorize(address sender, bytes calldata hookData) private view {
+        // Break-glass first: a paused hook halts the pool for everyone.
+        _requireNotPaused();
+
+        // Path 1: the settling party is itself verified.
+        if (gate.isAllowed(sender)) return;
+
+        // Path 2: an allowlisted router vouching for a verified user.
+        if (isCompliantRouter[sender]) {
+            // Exactly one word. A shorter payload is a router integration error, and a
+            // longer one means the router is encoding something this hook does not
+            // understand; both are rejected rather than decoded optimistically.
+            if (hookData.length != 32) revert MissingSwapperData();
+            address user = abi.decode(hookData, (address));
+            if (gate.isAllowed(user)) return;
+            revert NotAllowed(user);
+        }
+
+        revert NotAllowed(sender);
     }
 }

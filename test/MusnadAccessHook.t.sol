@@ -35,13 +35,16 @@ contract MockGate is IPoolAccessGate {
 }
 
 /// @notice Unit tests for the credential-gated `beforeSwap` hook.
-/// @dev    We do not stand up a full PoolManager + swap here: the hook's only
-///         job is to consult the gate on `tx.origin` and revert otherwise. We
-///         deploy the hook (via `deployCodeTo`) at an address carrying exactly
-///         the BEFORE_SWAP flag (BaseHook's constructor validates this), set its
+/// @dev    We do not stand up a full PoolManager + swap here: the hook's only job
+///         is to consult the gate on the SETTLING PARTY and revert otherwise. We
+///         deploy the hook (via `deployCodeTo`) at an address carrying exactly the
+///         BEFORE_SWAP flag (BaseHook's constructor validates this), set its
 ///         PoolManager to this test contract, and call the `onlyPoolManager`
-///         `beforeSwap` entrypoint directly while varying `tx.origin` with
-///         `vm.prank(poolManager, origin)`. Whole-swap coverage comes from the
+///         `beforeSwap` entrypoint directly, varying the `sender` argument.
+///
+///         Note what is NOT pranked any more: these tests never set `tx.origin`,
+///         because the hook no longer reads it. The router-path and pause cases
+///         live in MusnadAccessHookOrigin.t.sol. Whole-swap coverage comes from the
 ///         Base Sepolia deploy verification (a router-driven swap).
 contract MusnadAccessHookTest is Test {
     MusnadAccessHook internal hook;
@@ -64,7 +67,7 @@ contract MusnadAccessHookTest is Test {
         // PoolManager = address(this) so we can call the onlyPoolManager entry.
         deployCodeTo(
             "MusnadAccessHook.sol:MusnadAccessHook",
-            abi.encode(IPoolManager(address(this)), IPoolAccessGate(address(gate))),
+            abi.encode(IPoolManager(address(this)), IPoolAccessGate(address(gate)), address(this)),
             hookAddr
         );
         hook = MusnadAccessHook(hookAddr);
@@ -97,52 +100,46 @@ contract MusnadAccessHookTest is Test {
         assertFalse(p.beforeSwapReturnDelta);
     }
 
-    function test_beforeSwap_allows_a_granted_origin() public {
-        // msg.sender = address(this) (== poolManager, satisfies onlyPoolManager),
-        // tx.origin = the allowed EOA.
-        vm.prank(address(this), allowed);
-        (bytes4 selector,,) = hook.beforeSwap(router, _emptyKey(), _emptyParams(), "");
+    function test_beforeSwap_allows_a_granted_settling_party() public {
+        // The identity anchor is `sender`, the account that settles the deltas.
+        (bytes4 selector,,) = hook.beforeSwap(allowed, _emptyKey(), _emptyParams(), "");
         assertEq(selector, BEFORE_SWAP_SELECTOR);
     }
 
-    function test_beforeSwap_reverts_for_an_ungranted_origin() public {
-        vm.prank(address(this), blocked);
+    function test_beforeSwap_reverts_for_an_ungranted_settling_party() public {
         vm.expectRevert(abi.encodeWithSelector(MusnadAccessHook.NotAllowed.selector, blocked));
-        hook.beforeSwap(router, _emptyKey(), _emptyParams(), "");
+        hook.beforeSwap(blocked, _emptyKey(), _emptyParams(), "");
     }
 
     function test_beforeSwap_reverts_when_not_called_by_pool_manager() public {
         // A non-PoolManager caller must be rejected regardless of gate state.
-        vm.prank(address(0xC0FFEE), allowed);
+        vm.prank(address(0xC0FFEE));
         vm.expectRevert();
-        hook.beforeSwap(router, _emptyKey(), _emptyParams(), "");
+        hook.beforeSwap(allowed, _emptyKey(), _emptyParams(), "");
     }
 
     function test_gate_verdict_is_read_live_per_swap() public {
         // Revoking access between swaps flips the outcome (no caching).
-        vm.prank(address(this), allowed);
-        hook.beforeSwap(router, _emptyKey(), _emptyParams(), "");
+        hook.beforeSwap(allowed, _emptyKey(), _emptyParams(), "");
 
         gate.set(allowed, false);
-        vm.prank(address(this), allowed);
         vm.expectRevert(abi.encodeWithSelector(MusnadAccessHook.NotAllowed.selector, allowed));
-        hook.beforeSwap(router, _emptyKey(), _emptyParams(), "");
+        hook.beforeSwap(allowed, _emptyKey(), _emptyParams(), "");
     }
 
-    function test_rescueERC20_by_rescuer_only() public {
-        // deployCodeTo runs the constructor with this test contract as deployer,
-        // so it is the rescuer.
-        assertEq(hook.rescuer(), address(this));
+    function test_rescueERC20_by_admin_only() public {
+        // deployCodeTo runs the constructor with this test contract as the admin.
+        assertTrue(hook.hasRole(hook.DEFAULT_ADMIN_ROLE(), address(this)));
 
         MockAUDD token = new MockAUDD();
         token.mint(address(hook), 1_000);
 
-        // A non-rescuer cannot pull tokens out.
+        // A non-admin cannot pull tokens out.
         vm.prank(blocked);
-        vm.expectRevert(MusnadAccessHook.NotRescuer.selector);
+        vm.expectRevert();
         hook.rescueERC20(IERC20(address(token)), allowed, 1_000);
 
-        // The rescuer recovers the misdirected tokens.
+        // The admin recovers the misdirected tokens.
         hook.rescueERC20(IERC20(address(token)), allowed, 1_000);
         assertEq(token.balanceOf(allowed), 1_000);
         assertEq(token.balanceOf(address(hook)), 0);

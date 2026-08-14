@@ -16,7 +16,7 @@ The security model is defined in ADR-0072 (internal design doc, not published).
 | `LightweightVerifier` | Single-call composite validity check for on-chain consumers | No | none (stateless, no funds) |
 | `PoolAccessRegistry` | Pilot access gate: verifier-granted per-address swap expiry | No | roles |
 | `OnchainIdAccessGate` | ERC-3643 `isVerified` wrapper behind `IPoolAccessGate` | No | none (stateless, no funds) |
-| `MusnadAccessHook` | Uniswap v4 `beforeSwap` gate. **Known-defective `tx.origin` gating, see below** | No | immutable `rescuer` |
+| `MusnadAccessHook` | Uniswap v4 `beforeSwap` gate; identity is the settling party (ADR-0081) | No | roles + pause + rescue |
 | `base/MusnadAdminUpgradeable` | Shared roles + pause + rescue + UUPS auth (registries) | abstract | — |
 | `base/MusnadAdmin` | Non-upgradeable analog (pool registry) | abstract | — |
 | `base/RoleMigration`, `migrations/RegistryRolesV2` | One-time live-proxy role migration | — | — |
@@ -37,7 +37,7 @@ Three, because no single version satisfies the tree, and **every pragma under ou
 | solc | What it compiles |
 |---|---|
 | `0.8.24+commit.e11b9ed9` | the Musnad core: registries, admin bases, migrations, interfaces |
-| `0.8.26+commit.8a97fa7a` | `MusnadAccessHook` + `OnchainIdAccessGate`, whose `BaseHook` dependency needs 0.8.26 |
+| `0.8.26+commit.8a97fa7a` | `MusnadAccessHook` + `OnchainIdAccessGate` (and `MusnadAdmin` compiled into the hook's unit), whose `BaseHook` dependency needs 0.8.26 |
 | `0.8.17+commit.8df45f5f` | the vendored ONCHAINID / ERC-3643 (Tokeny) stack, 83 files at exact 0.8.17 |
 
 `solc-pins.json` records that set and `make solc-check` enforces it. Read that file's
@@ -168,20 +168,38 @@ Both `deployments/*.json` records say so; never resolve that address without a c
 
 ## Known defects retained for the pilot
 
-- **`MusnadAccessHook` gates on `tx.origin`. This is a defect, not a limitation**, and an earlier
-  revision of this document understated it as an EOA-only caveat. It breaks in both directions, and
-  `test/MusnadAccessHookOrigin.t.sol` executes both:
-  - **False negative.** Under ERC-4337 bundling and EIP-7702 sponsored or relayed flows, `tx.origin`
-    is the bundler or relayer rather than the granted account, so a correctly credentialed holder is
-    denied. EIP-7702 is live on the chains this pilot targets, so this is present behaviour.
-  - **False positive.** `tx.origin` authorises the whole call tree, not one swap. Any contract a
-    granted EOA calls can, in that same transaction, swap in the gated pool for an ungranted third
-    party and with that party's tokens.
+- **`MusnadAccessHook`'s `tx.origin` gate is FIXED in source (ADR-0081), and the fix is not yet
+  deployed.** The defect had two directions, both of which were pinned as tests that asserted the
+  wrong behaviour on purpose; those tests are now flipped and assert the fix:
+  - **False negative, fixed.** Under ERC-4337 and EIP-7702 flows `tx.origin` was the bundler or
+    relayer, so a credentialed holder was denied. Nothing reads `tx.origin` any more.
+  - **False positive, fixed.** `tx.origin` authorised the whole call tree, so any contract a granted
+    holder called could swap for itself. Identity is now `sender`, the party that settles the
+    deltas, so such a contract is rejected by name.
 
-  The replacement is a verifier-signed EIP-712 attestation in `hookData` bound to
-  `(poolId, swapper, deadline, nonce)`, with an allowlisted compliant-router fallback authenticating
-  on `sender`. Not built yet: the live pilot hook is CREATE2 salt-mined and is not being re-mined.
-  Note also that the live hook predates `rescueERC20` and does not carry it.
+  Identity is the settling party, either directly (`gate.isAllowed(sender)`) or via an allowlisted
+  compliant router that names its user in `hookData`. **The EIP-712 attestation design that a
+  previous revision of this document recorded was rejected**, because `beforeSwap` cannot observe
+  who receives a swap: a signed attestation in public calldata proves eligibility and authorisation
+  but not that the attested party is the one whose funds move. ADR-0081 has the full reasoning.
+
+  **What an auditor should still check.** The residual trust is the router allowlist: the protocol
+  gives the hook no way to verify a router's claim about its caller, so an allowlisted router can
+  admit anyone. It is `ROUTER_ADMIN_ROLE`-gated and removable while paused. Note that the router
+  path is the NORMAL one rather than a fallback, because a router is the settling party for anyone
+  not swapping through their own account, so that trust is on the hot path for retail rather than
+  at the edge. **No compliant router exists yet**, so the pool is not usable by retail users until
+  one is written; see ADR-0081.
+
+  **How the model is verified.** `test/MusnadAccessHookIntegration.t.sol` runs real swaps against a
+  real `PoolManager` through v4's own router. It exists because every other hook test supplies
+  `sender` by hand and therefore assumes the premise the whole design rests on;
+  `test_the_router_is_the_sender` grants only the router and the swap succeeds, which can only
+  happen if `sender` is the settling party.
+
+  **Deployment status.** The live pilot hook still runs the `tx.origin` build at its old address and
+  also predates `rescueERC20`. The hook's address encodes its permission flags, so shipping this
+  means re-mining a CREATE2 salt, deploying, allowlisting the router, and re-pointing the pool.
 
 ## Known / accepted design caveats
 

@@ -88,11 +88,10 @@ contract DeployUniswapPool is Script {
             ? (Currency.wrap(address(audd)), Currency.wrap(address(mmf)))
             : (Currency.wrap(address(mmf)), Currency.wrap(address(audd)));
 
-        bytes memory args = abi.encode(manager, gate);
-        (address hookAddr, bytes32 salt) =
-            HookMiner.find(Hooks.BEFORE_SWAP_FLAG, type(MusnadAccessHook).creationCode, args);
-        MusnadAccessHook hook = new MusnadAccessHook{salt: salt}(manager, gate);
-        require(address(hook) == hookAddr, "hook address mismatch");
+        // Extracted into its own frame: mining + deploying needs several locals and
+        // this function is already at the stack limit (the liquidity struct below
+        // fails to compile if anything more is held live here).
+        MusnadAccessHook hook = _deployHook(manager, gate);
 
         // 3. Initialize the pool.
         PoolKey memory key = PoolKey({
@@ -130,5 +129,33 @@ contract DeployUniswapPool is Script {
         console2.log("LP router :", address(lpRouter));
         console2.log("currency0 :", Currency.unwrap(currency0));
         console2.log("currency1 :", Currency.unwrap(currency1));
+    }
+
+    /// @dev Mine a salt whose CREATE2 address carries exactly BEFORE_SWAP_FLAG, then
+    ///      deploy at it. Separate function so its locals do not occupy the caller's
+    ///      stack frame.
+    /// @param manager The v4 PoolManager.
+    /// @param gate The access gate the hook consults.
+    /// @return hook The deployed hook.
+    function _deployHook(IPoolManager manager, IPoolAccessGate gate)
+        internal
+        returns (MusnadAccessHook hook)
+    {
+        // The hook admin holds DEFAULT_ADMIN / PAUSER / ROUTER_ADMIN. Deployer by
+        // default so a local or testnet run needs no extra input; production should
+        // pass the ops multisig (ADR-0072) via MUSNAD_HOOK_ADMIN, because this key can
+        // pause the pool and allowlist routers.
+        address hookAdmin = vm.envOr("MUSNAD_HOOK_ADMIN", msg.sender);
+        bytes memory args = abi.encode(manager, gate, hookAdmin);
+        (address hookAddr, bytes32 salt) =
+            HookMiner.find(Hooks.BEFORE_SWAP_FLAG, type(MusnadAccessHook).creationCode, args);
+        hook = new MusnadAccessHook{salt: salt}(manager, gate, hookAdmin);
+        require(address(hook) == hookAddr, "hook address mismatch");
+        console2.log("hook admin", hookAdmin);
+        // The pool's router must be allowlisted or every routed swap reverts. The
+        // deploy does NOT guess one: allowlisting is a trust decision (an allowlisted
+        // router is believed when it names its caller), so it is an explicit
+        // post-deploy step via setCompliantRouter.
+        console2.log("NEXT: setCompliantRouter(<router>, true) before routed swaps work");
     }
 }
