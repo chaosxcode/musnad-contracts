@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26; // gate + hook side; Tokeny 0.8.17 contracts are deployed via deployCode
+pragma solidity 0.8.26; // gate + hook side; Tokeny 0.8.17 contracts are deployed via deployCode
 
 import {Test} from "forge-std/Test.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";

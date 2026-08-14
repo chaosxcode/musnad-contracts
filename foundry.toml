@@ -4,9 +4,25 @@ out = "out"
 libs = ["lib"]
 test = "test"
 script = "script"
-# No hard solc pin: the Musnad registries pin `pragma 0.8.24` (exact) while the Uniswap v4
-# hook stack (uniswap-hooks BaseHook) requires ^0.8.26, so Foundry auto-selects a compatible
-# solc per compilation unit. evm_version stays cancun (both 0.8.24 and 0.8.26 support it).
+# No single hard solc pin, because one is impossible here: the Musnad registries pin
+# `pragma 0.8.24` exactly while the Uniswap v4 hook stack (uniswap-hooks BaseHook) needs
+# 0.8.26, and no single version satisfies both. Foundry therefore selects per compilation
+# unit, and DETERMINISM COMES FROM THE PRAGMAS, not from this file.
+#
+# That distinction is the whole point, and it was learned the hard way. Every pragma under
+# our control (src/, test/, script/) is now EXACT, or bounded where a file is shared between
+# a 0.8.24 unit and a 0.8.26 unit and an exact pin would make one of them unsatisfiable
+# (IPoolAccessGate, MockERC20Token: `>=0.8.24 <0.8.27`).
+#
+# Before that, seven roots carried `^0.8.26`. Foundry resolves a caret range by preferring an
+# already-INSTALLED solc that satisfies it, and only downloading the newest when none does. So
+# the compiler was chosen by whatever happened to be in the developer's ~/.svm cache: 0.8.26
+# on a laptop that had it, 0.8.35 on a clean CI runner. Same commit, different bytecode, and
+# nothing failed except script/check-solc-pins.sh, which is exactly what it is for. Pinning
+# the toolchain version does NOT fix this: svm fetches its release index remotely, so a pinned
+# forge still sees each new solc release.
+#
+# evm_version stays cancun (both 0.8.24 and 0.8.26 support it).
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200

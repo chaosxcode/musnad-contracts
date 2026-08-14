@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24; // shared by the 0.8.24 registry and the ^0.8.26 hook
+pragma solidity >=0.8.24 <0.8.27; // shared by the 0.8.24 registry and the ^0.8.26 hook
 
 /// @title IPoolAccessGate
 /// @notice Minimal read interface a Uniswap v4 `beforeSwap` hook queries to decide

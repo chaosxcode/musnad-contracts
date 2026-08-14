@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26; // pool-side contract; co-compiles with MusnadAccessHook
+pragma solidity 0.8.26; // pool-side contract; co-compiles with MusnadAccessHook
 
 import {IPoolAccessGate} from "./interfaces/IPoolAccessGate.sol";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26; // gate side (co-compiles with the pool + hook)
+pragma solidity 0.8.26; // gate side (co-compiles with the pool + hook)
 
 import {Script, console2} from "forge-std/Script.sol";
 import {OnchainIdAccessGate, IERC3643IdentityRegistry} from "../src/OnchainIdAccessGate.sol";

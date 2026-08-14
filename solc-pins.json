@@ -1,5 +1,5 @@
 {
-  "why": "foundry.toml deliberately pins no solc, because the Musnad core pins an exact 0.8.24 while the uniswap-hooks BaseHook stack requires ^0.8.26 and the vendored Tokeny stack pins 0.8.17. Foundry therefore auto-selects per compilation unit. That is the right call for the build, but it means nothing recorded WHICH compilers a given tree resolves to, so an auditor cloning the published repository could not reproduce our bytecode. This file records the exact set; script/check-solc-pins.sh enforces it.",
+  "why": "foundry.toml pins no single solc because one is impossible: the Musnad core pins an exact 0.8.24, the uniswap-hooks BaseHook stack needs 0.8.26, and the vendored Tokeny stack pins 0.8.17. Foundry selects per compilation unit, so DETERMINISM COMES FROM THE PRAGMAS. Every pragma under our control is exact, or bounded where a file is shared between a 0.8.24 unit and a 0.8.26 unit. Before that, seven roots carried a caret range, and Foundry resolves a caret by preferring an already-INSTALLED solc and only downloading the newest when none satisfies: the compiler was therefore chosen by whatever sat in the developer's ~/.svm cache (0.8.26 on one laptop, 0.8.35 on a clean CI runner). Same commit, different bytecode. This file records the exact set and script/check-solc-pins.sh enforces it; that check is what caught it.",
   "allowed": [
     "0.8.17+commit.8df45f5f",
     "0.8.24+commit.e11b9ed9",
@@ -9,5 +9,16 @@
     "0.8.17+commit.8df45f5f": "vendored ONCHAINID / ERC-3643 (Tokeny) stack, script/DeployOnchainIdStack.s.sol and test/OnchainIdStackHarness.sol",
     "0.8.24+commit.e11b9ed9": "the Musnad core: registries, admin bases, migrations, interfaces",
     "0.8.26+commit.8a97fa7a": "MusnadAccessHook and OnchainIdAccessGate, which uniswap-hooks BaseHook forces to ^0.8.26"
+  },
+  "upgradePosture": {
+    "target": "0.8.36+commit.8a079791",
+    "why": "The only 0.8.x release with an EMPTY entry in Solidity's bugs_by_version.json. It is the deliberate destination for both the 0.8.24 and 0.8.26 buckets.",
+    "blockedBy": "Foundry's newest STABLE release is v1.7.1 (2026-05-08), which predates solc 0.8.36 (2026-07-09), and its bundled svm does not know the version: `=0.8.36` fails to resolve. Pinning it would break every build. Installing solc 0.8.36 standalone (brew has it) does not help, because pointing Foundry at one binary forces a single compiler for every unit and the 83-file 0.8.17 Tokeny unit cannot compile with it. A nightly toolchain would resolve it and is rejected: a floating toolchain is the defect this file exists to prevent.",
+    "doNotUse": "0.8.35, which is what a clean runner silently picked. It is a SAFETY DOWNGRADE from 0.8.26 for this tree: it adds InheritanceOrderReversalOnStorageEndWarning (Medium, 'possibly leading to miscompilation', triggered by a storage base location too close to the storage end) which 0.8.26 does not carry, and these contracts use ERC-7201 namespaced storage whose base slots are hashed values near the top of the storage space. In exchange it fixes only LostStorageArrayWriteOnSlotOverflow (Low).",
+    "knownBugsOnTheCurrentSet": {
+      "UnsoundSpillInMutualRecursion": "Medium, but conditions are {viaIR: true} and this tree does not use via-IR anywhere, so it cannot trigger.",
+      "LostStorageArrayWriteOnSlotOverflow": "Low; needs an array straddling the end of storage. Present on 0.8.24 and 0.8.26, fixed in 0.8.32."
+    },
+    "trigger": "Revisit when a stable Foundry release ships whose svm resolves 0.8.36. Move both buckets together, and do it with the upgrade ceremony that replaces the live implementations anyway, so the deployed bytecode and the source agree again in one step rather than two."
   }
 }

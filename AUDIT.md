@@ -27,9 +27,38 @@ The security model is defined in ADR-0072 (internal design doc, not published).
 ## Dependencies (pinned)
 
 OpenZeppelin Contracts + Contracts-Upgradeable v5.6.1; forge-std v1.9.4; Uniswap v4-core / v4-periphery /
-uniswap-hooks (for the hook); `@erc3643` + `@onchain-id` + OZ v4 (for the ONCHAINID gate). solc **0.8.24**
-(pinned) for the Musnad core; **^0.8.26** for the Uniswap-hook stack (uniswap-hooks `BaseHook` requires it);
+uniswap-hooks (for the hook); `@erc3643` + `@onchain-id` + OZ v4 (for the ONCHAINID gate).
 `evm_version = cancun`. See `.gitmodules` and `remappings.txt`.
+
+### Compilers
+
+Three, because no single version satisfies the tree, and **every pragma under our control is exact**:
+
+| solc | What it compiles |
+|---|---|
+| `0.8.24+commit.e11b9ed9` | the Musnad core: registries, admin bases, migrations, interfaces |
+| `0.8.26+commit.8a97fa7a` | `MusnadAccessHook` + `OnchainIdAccessGate`, whose `BaseHook` dependency needs 0.8.26 |
+| `0.8.17+commit.8df45f5f` | the vendored ONCHAINID / ERC-3643 (Tokeny) stack, 83 files at exact 0.8.17 |
+
+`solc-pins.json` records that set and `make solc-check` enforces it. Read that file's
+`upgradePosture` before proposing a bump; the summary is:
+
+- **The pragmas, not `foundry.toml`, are what make this reproducible.** Seven roots previously
+  carried `^0.8.26`. Foundry resolves a caret by preferring an already-INSTALLED solc and only
+  downloading the newest when none satisfies, so the compiler was chosen by whatever sat in a
+  developer's `~/.svm` cache: 0.8.26 on a laptop that had it, **0.8.35 on a clean CI runner**.
+  Same commit, different bytecode, and the only thing that failed was `make solc-check`.
+- **0.8.36 is the intended target** and the only 0.8.x release with an empty entry in Solidity's
+  `bugs_by_version.json`. It is not adoptable yet: Foundry's newest stable (v1.7.1, 2026-05-08)
+  predates it and its svm cannot resolve `=0.8.36`.
+- **Do not "upgrade" to 0.8.35.** For this tree it is a safety downgrade: it adds
+  `InheritanceOrderReversalOnStorageEndWarning` (Medium, *possibly leading to miscompilation*,
+  triggered by a storage base location close to the end of storage) which 0.8.26 does not carry,
+  and these contracts use ERC-7201 namespaced storage whose base slots are hashed values near the
+  top of the storage space. It fixes only `LostStorageArrayWriteOnSlotOverflow` (Low).
+- **What the current set carries.** `UnsoundSpillInMutualRecursion` (Medium) has conditions
+  `{viaIR: true}` and this tree never enables via-IR, so it cannot trigger.
+  `LostStorageArrayWriteOnSlotOverflow` (Low) needs an array straddling the end of storage.
 
 ## Access-control / ownership model (ADR-0072)
 

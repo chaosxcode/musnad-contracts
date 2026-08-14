@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26; // matches MusnadAccessHook / uniswap-hooks BaseHook
+pragma solidity 0.8.26; // matches MusnadAccessHook / uniswap-hooks BaseHook
 
 import {Test} from "forge-std/Test.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";

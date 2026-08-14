@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24; // caret (not pinned): demo faucet tokens, co-compiled with the ^0.8.26 pool script
+pragma solidity >=0.8.24 <0.8.27; // caret (not pinned): demo faucet tokens, co-compiled with the ^0.8.26 pool script
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
