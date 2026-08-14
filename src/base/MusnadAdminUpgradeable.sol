@@ -72,13 +72,32 @@ abstract contract MusnadAdminUpgradeable is
         uint256 _status;
     }
 
+    /// @notice Role permitted to authorise a UUPS upgrade. Production holds this in
+    ///         a TimelockController, so an implementation change is delayed and
+    ///         observable before it lands.
+    /// @dev All roles default to DEFAULT_ADMIN_ROLE as their admin, so whoever holds
+    ///      DEFAULT_ADMIN can grant themselves this one and upgrade immediately,
+    ///      bypassing the timelock. Separation of duties here is therefore a
+    ///      convention rather than an enforced invariant; see AUDIT.md.
     bytes32 public constant UPGRADER_ROLE = keccak256("UPGRADER_ROLE");
+
+    /// @notice Role permitted to pause and unpause. Deliberately a separate, faster
+    ///         key so incident response is not gated behind the upgrade delay.
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+
+    /// @notice Role permitted to make routine registry writes: issuer registration,
+    ///         rotation, deactivation, reactivation and CSCA anchoring.
     bytes32 public constant REGISTRAR_ROLE = keccak256("REGISTRAR_ROLE");
 
     /// @notice Emitted when ERC-20 tokens are rescued off this contract.
+    /// @param token The ERC-20 contract, indexed.
+    /// @param to Recipient of the rescue, indexed.
+    /// @param amount Amount transferred.
     event TokenRescued(address indexed token, address indexed to, uint256 amount);
+
     /// @notice Emitted when ETH is rescued off this contract.
+    /// @param to Recipient of the rescue, indexed.
+    /// @param amount Wei transferred.
     event EthRescued(address indexed to, uint256 amount);
 
     error ZeroAddress();
@@ -124,6 +143,11 @@ abstract contract MusnadAdminUpgradeable is
 
     /// @notice Return ERC-20 `token` mistakenly sent to this contract to `to`.
     /// @dev DEFAULT_ADMIN only; reentrancy-guarded; SafeERC20 for non-standard tokens.
+    /// @param token The ERC-20 to return.
+    /// @param to Recipient. Chosen by the caller because the party owed misdirected
+    ///        funds is unknowable at deploy time. Must be non-zero (`ZeroAddress`).
+    /// @param amount Amount to transfer. Not checked against the balance; the
+    ///        transfer reverts on its own if it exceeds it.
     function rescueERC20(IERC20 token, address to, uint256 amount)
         external
         onlyRole(DEFAULT_ADMIN_ROLE)
@@ -147,6 +171,9 @@ abstract contract MusnadAdminUpgradeable is
     ///      and no function on any registry is payable, so solc's own callvalue
     ///      check rejects it. Adding a single payable function to a registry would
     ///      open that door; the test fails if anyone does.
+    /// @param to Recipient. Must be non-zero (`ZeroAddress`).
+    /// @param amount Wei to send. Reverts `EthRescueFailed` if the recipient rejects
+    ///        it or runs out of gas.
     function rescueETH(address to, uint256 amount)
         external
         onlyRole(DEFAULT_ADMIN_ROLE)

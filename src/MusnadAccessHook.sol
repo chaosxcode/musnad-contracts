@@ -67,6 +67,9 @@ contract MusnadAccessHook is BaseHook, ReentrancyGuard {
     error ZeroAddress();
 
     /// @notice Emitted when ERC-20 tokens are rescued off this hook.
+    /// @param token The ERC-20 contract, indexed.
+    /// @param to Recipient of the rescue, indexed.
+    /// @param amount Amount transferred.
     event TokenRescued(address indexed token, address indexed to, uint256 amount);
 
     constructor(IPoolManager _poolManager, IPoolAccessGate _gate) BaseHook(_poolManager) {
@@ -88,6 +91,9 @@ contract MusnadAccessHook is BaseHook, ReentrancyGuard {
     ///      here (re-entry would need `msg.sender == rescuer`), but a rescue that
     ///      silently burns the tokens it was meant to recover is a poor safety
     ///      valve, and an inconsistent one is worse than either.
+    /// @param token The ERC-20 to return.
+    /// @param to Recipient. Must be non-zero (`ZeroAddress`).
+    /// @param amount Amount to transfer.
     function rescueERC20(IERC20 token, address to, uint256 amount) external nonReentrant {
         if (msg.sender != rescuer) revert NotRescuer();
         if (to == address(0)) revert ZeroAddress();

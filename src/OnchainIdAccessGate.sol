@@ -10,7 +10,13 @@ import {IPoolAccessGate} from "./interfaces/IPoolAccessGate.sol";
 ///         (see EIP-3643). We declare only the one method so this contract stays
 ///         decoupled from the ERC-3643 package layout; the real registry is wired
 ///         in by address at deploy time.
+/// @title IERC3643IdentityRegistry
+/// @notice The one method of the ERC-3643 IdentityRegistry this gate needs, declared
+///         locally so the contract does not depend on that package's layout.
 interface IERC3643IdentityRegistry {
+    /// @notice Whether the address holds a valid ONCHAINID with the required claims.
+    /// @param userAddress The address to check.
+    /// @return True if the ERC-3643 registry considers the address verified.
     function isVerified(address userAddress) external view returns (bool);
 }
 

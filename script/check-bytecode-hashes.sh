@@ -31,6 +31,11 @@
 # asserts exactly what the ADR-0073 claim needs: that the instructions a deployer
 # broadcasts came from this source.
 #
+# The metadata note firing on CI is EXPECTED and is not something to chase: the
+# runner is a different environment, so a run there legitimately reports "same
+# instructions, different metadata". It is worth seeing rather than suppressing,
+# because that sentence is exactly the reproducibility claim being made.
+#
 # What is given up by not gating the full hash: a comment-only edit no longer
 # moves the golden, and a deployment built in a different environment verifies on
 # a block explorer as a "partial match" rather than a full one. Both are recorded

@@ -17,9 +17,20 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 abstract contract MusnadAdmin is AccessControl, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
+    /// @notice Role permitted to pause and unpause. Held by a faster
+    ///         incident-response key than DEFAULT_ADMIN, so a pause is not gated
+    ///         behind whatever governance controls upgrades.
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
 
+    /// @notice Emitted when misdirected ERC-20 tokens are returned.
+    /// @param token The ERC-20 contract, indexed.
+    /// @param to Recipient of the rescue, indexed.
+    /// @param amount Amount transferred.
     event TokenRescued(address indexed token, address indexed to, uint256 amount);
+
+    /// @notice Emitted when misdirected ETH is returned.
+    /// @param to Recipient of the rescue, indexed.
+    /// @param amount Wei transferred.
     event EthRescued(address indexed to, uint256 amount);
 
     error ZeroAddress();
@@ -37,6 +48,13 @@ abstract contract MusnadAdmin is AccessControl, Pausable, ReentrancyGuard {
     }
 
     /// @notice Return ERC-20 `token` mistakenly sent to this contract to `to`.
+    /// @dev DEFAULT_ADMIN_ROLE and `nonReentrant`. Not blocked by pause: recovering
+    ///      misdirected funds is not an administrative write on registry state.
+    /// @param token The ERC-20 to return.
+    /// @param to Recipient. Chosen by the caller because the party owed misdirected
+    ///        funds is unknowable at deploy time. Must be non-zero (`ZeroAddress`).
+    /// @param amount Amount to transfer. Not checked against the balance; the
+    ///        transfer reverts on its own if it exceeds it.
     function rescueERC20(IERC20 token, address to, uint256 amount)
         external
         onlyRole(DEFAULT_ADMIN_ROLE)
@@ -48,6 +66,11 @@ abstract contract MusnadAdmin is AccessControl, Pausable, ReentrancyGuard {
     }
 
     /// @notice Return ETH mistakenly sent to this contract to `to`.
+    /// @dev DEFAULT_ADMIN_ROLE and `nonReentrant`. No function here is payable, so
+    ///      ETH can only arrive by `selfdestruct` or as a block-reward recipient.
+    /// @param to Recipient. Must be non-zero (`ZeroAddress`).
+    /// @param amount Wei to send. Reverts `EthRescueFailed` if the recipient
+    ///        rejects it or runs out of gas.
     function rescueETH(address to, uint256 amount)
         external
         onlyRole(DEFAULT_ADMIN_ROLE)

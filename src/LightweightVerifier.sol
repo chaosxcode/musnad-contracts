@@ -17,7 +17,13 @@ import {IRevocationRegistry} from "./interfaces/IRevocationRegistry.sol";
 ///         error is not recoverable and callers must not treat it as an address
 ///         that holds value.
 contract LightweightVerifier is ILightweightVerifier {
+    /// @notice The IdentityRegistry proxy this verifier reads issuer status from.
+    ///         Immutable: this contract is not upgradeable, so repointing it means a
+    ///         redeploy and every consumer updating the address it calls.
     IIdentityRegistry public immutable identityRegistry;
+
+    /// @notice The RevocationRegistry proxy this verifier reads revocation and root
+    ///         state from. Immutable for the same reason.
     IRevocationRegistry public immutable revocationRegistry;
 
     constructor(address identityRegistryAddress, address revocationRegistryAddress) {

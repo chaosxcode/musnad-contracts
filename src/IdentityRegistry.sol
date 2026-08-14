@@ -17,7 +17,12 @@ import {IIdentityRegistry} from "./interfaces/IIdentityRegistry.sol";
 ///         layout for the inherited modules (the base adds no sequential slots);
 ///         a trailing `__gap` reserves room for future fields in THIS contract.
 contract IdentityRegistry is MusnadAdminUpgradeable, IIdentityRegistry {
+    /// @notice Exact byte length of an ML-DSA-65 (FIPS 204) public key. Enforced on
+    ///         registration and rotation, so a truncated or padded key is rejected
+    ///         rather than stored and later failing every signature check.
     uint256 public constant ML_DSA_65_PUBKEY_LENGTH = 1952;
+
+    /// @notice Exact byte length of an ML-KEM-768 (FIPS 203) public key. Same reason.
     uint256 public constant ML_KEM_768_PUBKEY_LENGTH = 1184;
 
     struct IssuerRecord {
@@ -46,6 +51,8 @@ contract IdentityRegistry is MusnadAdminUpgradeable, IIdentityRegistry {
     ///         Grants all admin roles to `initialOwner`; production splits duties
     ///         afterward (grant UPGRADER to a timelock, PAUSER to a faster key,
     ///         REGISTRAR to issuer-ops, then revoke the bootstrap admin).
+    /// @param initialOwner Bootstrap holder of every role. A single key here is the
+    ///        deploy-time state, not the production one.
     function initialize(address initialOwner) external initializer {
         __MusnadAdmin_init(initialOwner);
     }

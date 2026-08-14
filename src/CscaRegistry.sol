@@ -37,6 +37,8 @@ contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
     /// @notice Initialize the proxy. Grants all admin roles to `initialOwner`;
     ///         production splits duties afterward (UPGRADER -> timelock, PAUSER ->
     ///         fast key, REGISTRAR -> issuer-ops, then revoke the bootstrap admin).
+    /// @param initialOwner Bootstrap holder of every role; production splits duties
+    ///        afterward and revokes this key.
     function initialize(address initialOwner) external initializer {
         __MusnadAdmin_init(initialOwner);
     }

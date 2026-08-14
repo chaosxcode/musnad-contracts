@@ -30,13 +30,24 @@ contract PoolAccessRegistry is MusnadAdmin, IPoolAccessGate {
     /// @notice Unix-seconds expiry per account. 0 (or a past value) means "not allowed".
     mapping(address => uint64) public expiryOf;
 
+    /// @notice Emitted when an account is granted swap access, or has an existing
+    ///         grant replaced. A re-grant emits again rather than being a no-op.
+    /// @param account The address granted access, indexed.
+    /// @param expiry Unix seconds after which the grant lapses on its own.
     event AccessGranted(address indexed account, uint64 expiry);
+
+    /// @notice Emitted when an account's access is revoked before its expiry.
+    /// @param account The address revoked, indexed. Emitted even if the account had
+    ///        no live grant, so this is not proof access existed.
     event AccessRevoked(address indexed account);
 
     error NotAuthorized();
     error ExpiryInPast();
     error ZeroAddressArg();
 
+    /// @notice Deploy with the two keys split: an admin that governs and a granter
+    ///         that operates. The granter deliberately cannot pause, rescue or manage
+    ///         roles, so the verifier's hot key is limited to granting and revoking.
     /// @param admin the admin (multisig/timelock in prod): role management, pause, rescue.
     /// @param granter the verifier server's EVM key (OpenBao-held) that grants access.
     constructor(address admin, address granter) {
@@ -49,6 +60,12 @@ contract PoolAccessRegistry is MusnadAdmin, IPoolAccessGate {
     /// @notice Grant `account` swap access until `expiry` (unix seconds). Granter only.
     /// @dev Reverts if `expiry` is not in the future so a grant is never a no-op.
     ///      Administrative write: blocked while paused.
+    /// @param account The address to allow. NOT checked against the zero address,
+    ///        despite `ZeroAddressArg` existing for the constructor: granting to zero
+    ///        is harmless because nothing can call as `address(0)`.
+    /// @param expiry Unix seconds after which access lapses without any further call.
+    ///        Must be strictly in the future (`ExpiryInPast`). Replaces any existing
+    ///        expiry outright, so this can shorten a grant as well as extend it.
     function grant(address account, uint64 expiry) external onlyRole(GRANTER_ROLE) whenNotPaused {
         if (expiry <= block.timestamp) revert ExpiryInPast();
         expiryOf[account] = expiry;
@@ -59,6 +76,8 @@ contract PoolAccessRegistry is MusnadAdmin, IPoolAccessGate {
     ///         (emergency) may call.
     /// @dev Safety write: intentionally callable even while paused, so access can
     ///      always be pulled during an incident.
+    /// @param account The address to revoke. Idempotent: revoking an account that
+    ///        never had access succeeds and still emits.
     function revoke(address account) external {
         if (!hasRole(GRANTER_ROLE, msg.sender) && !hasRole(DEFAULT_ADMIN_ROLE, msg.sender)) {
             revert NotAuthorized();

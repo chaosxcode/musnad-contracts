@@ -13,15 +13,15 @@
     "CscaRegistryRolesV2": "0xc51ab73aea955837846f1f60c4e73d2b498cfa30b999b9e4fb0e55ceed2ac758"
   },
   "withMetadata": {
-    "IdentityRegistry": "0x57d8344f5a4bf5f61bd54595a001be858d588803d84f4aa207ea90c45a73bcce",
-    "RevocationRegistry": "0xaa644a49303acd825754d0daff80d4082ceb920eb380eb8751b7c7e0fdb23e61",
-    "CscaRegistry": "0xb05b133009b1baac3c57fbd897fdb849f0e015d9bd8b5153b6f9e121a8a98005",
-    "LightweightVerifier": "0x86d06b0d78fa33def211452362e332d5ce7d90ae778e4c163636389a18185cbc",
-    "PoolAccessRegistry": "0x6e045b50fbf41eea2e603daeb6ca5c361dd223e14a149297486fdfec4ff7418b",
-    "OnchainIdAccessGate": "0xccf201d4639fe3dc374acfe7c71e4f160e3c906668f0a6e1d9b2cb9eb475c1fa",
-    "MusnadAccessHook": "0xd996c5912c188065b8f5eb70fde0bac05b634c06b942c08a0bfe872048fcba54",
-    "IdentityRegistryRolesV2": "0x5f4e42bca10fab0fcb766b28746555200de5be54e93eac85347e79d1ccc0d571",
-    "RevocationRegistryRolesV2": "0xe3410375d14107005796610e7ce0220137d4150c6513c2c82024b9d29e1ccb45",
-    "CscaRegistryRolesV2": "0x2eb9add47fe7ba4f3ca2594dbaabb0205cc213dba7c9c4d1c26ca75819860ac7"
+    "IdentityRegistry": "0x1e229d793ea0dfdb7c521a5ce0b4c18a1acb5fe303be09fcda4a492f93ff70f8",
+    "RevocationRegistry": "0x15c23c8cca3c6862c92dfcf1828685da32b49405ee5e2f2c88b6428ac8d52d46",
+    "CscaRegistry": "0x60d9a03574d4966d9c2248ac9b5c8070c626e6ebaa765eaefeb4a4729b93b4f5",
+    "LightweightVerifier": "0x94eff6c6fd0cc05c581e27cd3a3ecdcaee11a2d67c3b0d7dca009ef6fde82087",
+    "PoolAccessRegistry": "0x152b40afc4e82ef26621ed81210b962049afb0881b0f5e30dbabc86288d7b731",
+    "OnchainIdAccessGate": "0xa18658926f503dc7a2bb58b38995387b858ae936d85d72b285b519a04699f6e0",
+    "MusnadAccessHook": "0x90a5f388f276cbdd46bb6385ec75d1ba0680cf252aaa2626b4391f0a7175431e",
+    "IdentityRegistryRolesV2": "0x8639a3d2ed51633b8573082a5c120cde1ac6669c18a84132e66737cc92b96e6a",
+    "RevocationRegistryRolesV2": "0xfc9bea93c15b145c5851fce433e7d8d226059feeb20a8c5510783074568f5164",
+    "CscaRegistryRolesV2": "0x849d77ffbce4efac901007c172d88058552ed34ab4b5f2e963b1921e692539b3"
   }
 }

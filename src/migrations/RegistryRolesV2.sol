@@ -30,11 +30,32 @@ import {RoleMigration} from "../base/RoleMigration.sol";
 // The tag takes ONLY its argument list: any prose on the same NatSpec tag is
 // parsed as an argument and throws "argument not recognized".
 
+/// @title IdentityRegistryRolesV2
+/// @notice HISTORICAL. IdentityRegistry plus the one-shot `migrateToRoles` used to move a
+///         live Ownable2Step proxy onto the role model. Retained so the
+///         implementation an auditor finds in a proxy's upgrade history on a block
+///         explorer can be reproduced from source; not for new deployments.
+///         `script/check-deployment-impls.sh` fails if any recorded deployment
+///         still points at one of these.
 /// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract IdentityRegistryRolesV2 is IdentityRegistry, RoleMigration {}
 
+/// @title RevocationRegistryRolesV2
+/// @notice HISTORICAL. RevocationRegistry plus the one-shot `migrateToRoles` used to move a
+///         live Ownable2Step proxy onto the role model. Retained so the
+///         implementation an auditor finds in a proxy's upgrade history on a block
+///         explorer can be reproduced from source; not for new deployments.
+///         `script/check-deployment-impls.sh` fails if any recorded deployment
+///         still points at one of these.
 /// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract RevocationRegistryRolesV2 is RevocationRegistry, RoleMigration {}
 
+/// @title CscaRegistryRolesV2
+/// @notice HISTORICAL. CscaRegistry plus the one-shot `migrateToRoles` used to move a
+///         live Ownable2Step proxy onto the role model. Retained so the
+///         implementation an auditor finds in a proxy's upgrade history on a block
+///         explorer can be reproduced from source; not for new deployments.
+///         `script/check-deployment-impls.sh` fails if any recorded deployment
+///         still points at one of these.
 /// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract CscaRegistryRolesV2 is CscaRegistry, RoleMigration {}

@@ -19,6 +19,9 @@ import {IIdentityRegistry} from "./interfaces/IIdentityRegistry.sol";
 ///         [MusnadAdminUpgradeable] (ADR-0072). Writes stay issuer-gated
 ///         (`onlyIssuer`); the admin roles govern only upgrade / pause / rescue.
 contract RevocationRegistry is MusnadAdminUpgradeable, IRevocationRegistry {
+    /// @notice Hard ceiling on how many epochs [isRootRecent] walks back. Bounds the
+    ///         gas an untrusted `windowSec` can cost, at the price of making roots
+    ///         older than the last 100 anchors unreachable on-chain.
     uint256 public constant MAX_RECENT_SCAN = 100;
 
     struct RootRecord {
@@ -26,6 +29,9 @@ contract RevocationRegistry is MusnadAdminUpgradeable, IRevocationRegistry {
         uint64 timestamp;
     }
 
+    /// @notice The IdentityRegistry this contract authenticates issuers against. Set
+    ///         once at initialization and never changed, so a compromise here cannot
+    ///         be redirected at a substitute registry without a UUPS upgrade.
     IIdentityRegistry public identityRegistry;
 
     // did -> current epoch number (0 means no roots anchored yet)
@@ -46,6 +52,10 @@ contract RevocationRegistry is MusnadAdminUpgradeable, IRevocationRegistry {
 
     /// @notice Initialize the proxy. `identityRegistry` is the (stable) address
     ///         of the IdentityRegistry proxy; `initialOwner` controls upgrades.
+    /// @param initialOwner Bootstrap holder of every admin role.
+    /// @param identityRegistryAddress The IdentityRegistry PROXY address, not an
+    ///        implementation: this is stored permanently and must survive upgrades of
+    ///        that contract.
     function initialize(address initialOwner, address identityRegistryAddress) external initializer {
         __MusnadAdmin_init(initialOwner);
         identityRegistry = IIdentityRegistry(identityRegistryAddress);

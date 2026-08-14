@@ -19,6 +19,36 @@
     "one-contract-per-file": "off",
     "no-empty-blocks": "off",
     "gas-increment-by-one": "off",
-    "gas-strict-inequalities": "off"
+    "gas-strict-inequalities": "off",
+    "use-natspec": [
+      "warn",
+      {
+        "title": {
+          "enabled": true,
+          "ignore": {}
+        },
+        "author": {
+          "enabled": false,
+          "ignore": {}
+        },
+        "notice": {
+          "enabled": true,
+          "ignore": {}
+        },
+        "param": {
+          "enabled": true,
+          "ignore": {}
+        },
+        "return": {
+          "enabled": true,
+          "ignore": {}
+        }
+      }
+    ],
+    "import-path-check": "off",
+    "gas-indexed-events": "off",
+    "immutable-vars-naming": "off",
+    "gas-struct-packing": "off",
+    "func-name-mixedcase": "off"
   }
 }
