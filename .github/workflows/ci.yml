@@ -90,7 +90,7 @@ jobs:
       # only sees a contract's own declared slots and is blind to ERC-7201
       # namespaces and base-class reordering. The validator makes no network
       # calls; `npm ci` needs the registry once.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '20'
 
@@ -131,8 +131,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           submodules: true
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '20'
       - name: Solhint
-        run: npx --yes solhint 'src/**/*.sol'
+        run: npx --yes solhint@6.2.3 'src/**/*.sol'

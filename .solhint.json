@@ -2,7 +2,12 @@
   "extends": "solhint:recommended",
   "rules": {
     "compiler-version": "off",
-    "func-visibility": ["error", { "ignoreConstructors": true }],
+    "func-visibility": [
+      "error",
+      {
+        "ignoreConstructors": true
+      }
+    ],
     "not-rely-on-time": "off",
     "no-inline-assembly": "off",
     "avoid-low-level-calls": "off",
@@ -12,6 +17,8 @@
     "max-line-length": "off",
     "ordering": "off",
     "one-contract-per-file": "off",
-    "no-empty-blocks": "off"
+    "no-empty-blocks": "off",
+    "gas-increment-by-one": "off",
+    "gas-strict-inequalities": "off"
   }
 }
