@@ -10,7 +10,18 @@ script = "script"
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
-ffi = true                # required for elabify-core compute-root cross-validation
+# Emitted for the OpenZeppelin upgrades validator (./script/validate-upgrades.sh),
+# which reads solc AST + storage layout out of out/build-info. None of these
+# affect codegen, so bytecode, the build hash and the gas snapshot are unmoved.
+ast = true
+build_info = true
+extra_output = ["storageLayout"]
+# No `ffi`. It was carried for an elabify-core compute-root cross-validation that
+# does not exist in this tree: there is not one `vm.ffi` call site under src/,
+# test/ or script/. In a public, PR-triggered repository ffi lets any test or
+# dependency run arbitrary shell in the CI runner, so it is not a flag to leave
+# on speculatively. If cross-validation returns, give it its own profile
+# (`[profile.crossval] ffi = true`) and invoke that explicitly.
 fs_permissions = [
   { access = "read",      path = "./out" },
   { access = "read-write", path = "./deployments" },
@@ -33,7 +44,29 @@ fail_on_revert = false
 # One Etherscan V2 key covers all chains (Sepolia + Base Sepolia), key at .env.etherscan.
 sepolia       = { key = "${ETHERSCAN_API_KEY}", chain = "sepolia"      }
 base-sepolia  = { key = "${ETHERSCAN_API_KEY}", chain = "base-sepolia" }
+# Pharos + HashKey (ADR-0078). forge knows none of these by alias, so each needs a
+# numeric chain id and an explicit url. They are Blockscout-family and need no API
+# key; the placeholder only satisfies forge's non-empty-key requirement.
+#
+# Treat these as convenience. The command actually known to work is the explicit
+# one, because `--chain <alias>` resolution is the fragile part:
+#   forge verify-contract <addr> src/IdentityRegistry.sol:IdentityRegistry \
+#     --chain-id 688689 --verifier blockscout \
+#     --verifier-url https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract
+#
+# Note the Pharos verification API is socialscan, NOT the pharosscan.xyz explorer
+# host, and the live testnet is 688689 (Atlantic). Pharos MAINNET is absent: no
+# endpoint has been confirmed for it.
+pharos-atlantic = { key = "${BLOCKSCOUT_API_KEY}", chain = 688689, url = "https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/command_api/contract" }
+hashkey         = { key = "${BLOCKSCOUT_API_KEY}", chain = 177,    url = "https://hashkey.blockscout.com/api" }
+hashkey-testnet = { key = "${BLOCKSCOUT_API_KEY}", chain = 133,    url = "https://testnet-explorer.hsk.xyz/api" }
 
 [rpc_endpoints]
-anvil   = "http://127.0.0.1:8545"
-sepolia = "${SEPOLIA_RPC_URL}"
+# Env-driven for the same reason Sepolia is: the endpoint may be a private node,
+# and forge resolves ${VAR} lazily so an unset one only errors when actually used.
+anvil           = "http://127.0.0.1:8545"
+sepolia         = "${SEPOLIA_RPC_URL}"
+pharos          = "${PHAROS_RPC_URL}"
+pharos-atlantic = "${PHAROS_TESTNET_RPC_URL}"
+hashkey         = "${HASHKEY_RPC_URL}"
+hashkey-testnet = "${HASHKEY_TESTNET_RPC_URL}"

@@ -1,0 +1,12 @@
+{
+  "IdentityRegistry": "0x57d8344f5a4bf5f61bd54595a001be858d588803d84f4aa207ea90c45a73bcce",
+  "RevocationRegistry": "0xaa644a49303acd825754d0daff80d4082ceb920eb380eb8751b7c7e0fdb23e61",
+  "CscaRegistry": "0xb05b133009b1baac3c57fbd897fdb849f0e015d9bd8b5153b6f9e121a8a98005",
+  "LightweightVerifier": "0x86d06b0d78fa33def211452362e332d5ce7d90ae778e4c163636389a18185cbc",
+  "PoolAccessRegistry": "0x00110c056432cdaa5a58895373fd082ca7c9a4df5a082dcd9e933b71364313ac",
+  "OnchainIdAccessGate": "0x505ebb64c60c59b113559839e6d518115fe1e0524ee99bfcda5393d0cf8ff65b",
+  "MusnadAccessHook": "0x07c4eb6794ad2bed71fbd730b3b5757fac89cad7aeaf7d93c903336c7997883e",
+  "IdentityRegistryRolesV2": "0x5f4e42bca10fab0fcb766b28746555200de5be54e93eac85347e79d1ccc0d571",
+  "RevocationRegistryRolesV2": "0xe3410375d14107005796610e7ce0220137d4150c6513c2c82024b9d29e1ccb45",
+  "CscaRegistryRolesV2": "0x2eb9add47fe7ba4f3ca2594dbaabb0205cc213dba7c9c4d1c26ca75819860ac7"
+}

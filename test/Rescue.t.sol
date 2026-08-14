@@ -10,6 +10,8 @@ import {IdentityRegistry} from "../src/IdentityRegistry.sol";
 import {RevocationRegistry} from "../src/RevocationRegistry.sol";
 import {CscaRegistry} from "../src/CscaRegistry.sol";
 import {MusnadAdminUpgradeable} from "../src/base/MusnadAdminUpgradeable.sol";
+import {MusnadAdmin} from "../src/base/MusnadAdmin.sol";
+import {PoolAccessRegistry} from "../src/PoolAccessRegistry.sol";
 import {MockAUDD} from "../src/mocks/MockERC20Token.sol";
 import {Helpers} from "./Helpers.sol";
 
@@ -111,5 +113,98 @@ contract RescueTest is Test {
         );
         idReg.rescueETH(dest, 1 ether);
         assertEq(address(idReg).balance, 1 ether);
+    }
+
+    // ───────────── The NON-upgradeable base ─────────────
+    //
+    // `MusnadAdmin` carries a second, near-identical copy of this safety valve for
+    // `PoolAccessRegistry`. Only the upgradeable copy above was tested: the
+    // non-upgradeable one sat at 46% line and 0% branch coverage, so the rescue
+    // that exists precisely to recover a fund-trap had never been shown to work on
+    // the contract a verifier key writes to. Same guarantees, same tests.
+
+    function _poolRegistry() internal returns (PoolAccessRegistry reg) {
+        reg = new PoolAccessRegistry(admin, admin);
+    }
+
+    function test_pool_registry_rescueERC20_returns_tokens() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        token.mint(address(reg), 5_000);
+
+        vm.prank(admin);
+        reg.rescueERC20(IERC20(address(token)), dest, 5_000);
+
+        assertEq(token.balanceOf(address(reg)), 0);
+        assertEq(token.balanceOf(dest), 5_000);
+    }
+
+    function test_pool_registry_rescueERC20_reverts_for_non_admin() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        token.mint(address(reg), 1_000);
+
+        vm.prank(stranger);
+        vm.expectRevert();
+        reg.rescueERC20(IERC20(address(token)), dest, 1_000);
+    }
+
+    function test_pool_registry_rescueERC20_reverts_on_zero_dest() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        token.mint(address(reg), 1_000);
+
+        vm.prank(admin);
+        vm.expectRevert(MusnadAdmin.ZeroAddress.selector);
+        reg.rescueERC20(IERC20(address(token)), address(0), 1_000);
+    }
+
+    function test_pool_registry_rescueETH_returns_eth() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        vm.deal(address(reg), 2 ether);
+        uint256 before = dest.balance;
+
+        vm.prank(admin);
+        reg.rescueETH(dest, 2 ether);
+
+        assertEq(address(reg).balance, 0);
+        assertEq(dest.balance, before + 2 ether);
+    }
+
+    function test_pool_registry_rescueETH_reverts_on_zero_dest() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        vm.deal(address(reg), 1 ether);
+
+        vm.prank(admin);
+        vm.expectRevert(MusnadAdmin.ZeroAddress.selector);
+        reg.rescueETH(address(0), 1 ether);
+    }
+
+    function test_pool_registry_rescueETH_reverts_when_destination_refuses() public {
+        PoolAccessRegistry reg = _poolRegistry();
+        vm.deal(address(reg), 1 ether);
+        RefusingSink sink = new RefusingSink();
+
+        vm.prank(admin);
+        vm.expectRevert(MusnadAdmin.EthRescueFailed.selector);
+        reg.rescueETH(address(sink), 1 ether);
+
+        assertEq(address(reg).balance, 1 ether, "funds stay put when the rescue fails");
+    }
+
+    function test_pool_registry_pause_and_unpause() public {
+        PoolAccessRegistry reg = _poolRegistry();
+
+        vm.prank(admin);
+        reg.pause();
+        assertTrue(reg.paused());
+
+        vm.prank(admin);
+        reg.unpause();
+        assertFalse(reg.paused());
+    }
+}
+
+/// @dev Refuses ETH, so the non-upgradeable rescue's failure branch is reachable.
+contract RefusingSink {
+    receive() external payable {
+        revert("no");
     }
 }

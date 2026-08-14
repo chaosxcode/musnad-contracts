@@ -1,0 +1,11 @@
+{
+  "name": "musnad-contracts-tooling",
+  "private": true,
+  "description": "Build-gate tooling only. No Solidity dependency lives here; contract dependencies are git submodules and vendored trees under lib/. This package exists so the OpenZeppelin upgrades validator can be pinned by lockfile and run offline.",
+  "scripts": {
+    "validate-upgrades": "./script/validate-upgrades.sh"
+  },
+  "devDependencies": {
+    "@openzeppelin/upgrades-core": "1.46.0"
+  }
+}

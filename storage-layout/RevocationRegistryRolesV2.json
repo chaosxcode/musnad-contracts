@@ -1,0 +1,126 @@
+{
+  "storage": [
+    {
+      "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+      "label": "identityRegistry",
+      "offset": 0,
+      "slot": "0",
+      "type": "t_contract(IIdentityRegistry)"
+    },
+    {
+      "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+      "label": "_currentEpoch",
+      "offset": 0,
+      "slot": "1",
+      "type": "t_mapping(t_string_memory_ptr,t_uint256)"
+    },
+    {
+      "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+      "label": "_rootHistory",
+      "offset": 0,
+      "slot": "2",
+      "type": "t_mapping(t_string_memory_ptr,t_mapping(t_uint256,t_struct(RootRecord)_storage))"
+    },
+    {
+      "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+      "label": "_revoked",
+      "offset": 0,
+      "slot": "3",
+      "type": "t_mapping(t_bytes32,t_bool)"
+    },
+    {
+      "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+      "label": "__gap",
+      "offset": 0,
+      "slot": "4",
+      "type": "t_array(t_uint256)50_storage"
+    }
+  ],
+  "types": {
+    "t_array(t_uint256)50_storage": {
+      "base": "t_uint256",
+      "encoding": "inplace",
+      "label": "uint256[50]",
+      "numberOfBytes": "1600"
+    },
+    "t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "t_bytes32": {
+      "encoding": "inplace",
+      "label": "bytes32",
+      "numberOfBytes": "32"
+    },
+    "t_contract(IIdentityRegistry)": {
+      "encoding": "inplace",
+      "label": "contract IIdentityRegistry",
+      "numberOfBytes": "20"
+    },
+    "t_mapping(t_bytes32,t_bool)": {
+      "encoding": "mapping",
+      "key": "t_bytes32",
+      "label": "mapping(bytes32 => bool)",
+      "numberOfBytes": "32",
+      "value": "t_bool"
+    },
+    "t_mapping(t_string_memory_ptr,t_mapping(t_uint256,t_struct(RootRecord)_storage))": {
+      "encoding": "mapping",
+      "key": "t_string_memory_ptr",
+      "label": "mapping(string => mapping(uint256 => struct RevocationRegistry.RootRecord))",
+      "numberOfBytes": "32",
+      "value": "t_mapping(t_uint256,t_struct(RootRecord)_storage)"
+    },
+    "t_mapping(t_string_memory_ptr,t_uint256)": {
+      "encoding": "mapping",
+      "key": "t_string_memory_ptr",
+      "label": "mapping(string => uint256)",
+      "numberOfBytes": "32",
+      "value": "t_uint256"
+    },
+    "t_mapping(t_uint256,t_struct(RootRecord)_storage)": {
+      "encoding": "mapping",
+      "key": "t_uint256",
+      "label": "mapping(uint256 => struct RevocationRegistry.RootRecord)",
+      "numberOfBytes": "32",
+      "value": "t_struct(RootRecord)_storage"
+    },
+    "t_string_memory_ptr": {
+      "encoding": "bytes",
+      "label": "string",
+      "numberOfBytes": "32"
+    },
+    "t_struct(RootRecord)_storage": {
+      "encoding": "inplace",
+      "label": "struct RevocationRegistry.RootRecord",
+      "members": [
+        {
+          "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+          "label": "root",
+          "offset": 0,
+          "slot": "0",
+          "type": "t_bytes32"
+        },
+        {
+          "contract": "src/migrations/RegistryRolesV2.sol:RevocationRegistryRolesV2",
+          "label": "timestamp",
+          "offset": 0,
+          "slot": "1",
+          "type": "t_uint64"
+        }
+      ],
+      "numberOfBytes": "64"
+    },
+    "t_uint256": {
+      "encoding": "inplace",
+      "label": "uint256",
+      "numberOfBytes": "32"
+    },
+    "t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
+    }
+  }
+}

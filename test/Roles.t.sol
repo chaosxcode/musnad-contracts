@@ -12,6 +12,22 @@ import {MusnadAdminUpgradeable} from "../src/base/MusnadAdminUpgradeable.sol";
 import {IdentityRegistryRolesV2} from "../src/migrations/RegistryRolesV2.sol";
 import {Helpers} from "./Helpers.sol";
 
+/// @dev Test-only proxy that permits construction with empty init data, so a live
+///      pre-migration Ownable proxy can be simulated. The live Sepolia and Base
+///      Sepolia proxies genuinely are in this state: deployed, initialized to
+///      version 1, and not re-initialized by construction. OZ v5.6.0 closed empty
+///      `_data` off on the stock ERC1967Proxy, and this is the escape hatch that
+///      release documents for exactly this case. Never used outside tests.
+contract UninitializedProxy is ERC1967Proxy {
+    constructor(address implementation, bytes memory data)
+        ERC1967Proxy(implementation, data)
+    {}
+
+    function _unsafeAllowUninitialized() internal pure override returns (bool) {
+        return true;
+    }
+}
+
 /// @dev ADR-0072 role model + live-proxy migration.
 ///      Part 1 (role matrix): writes are REGISTRAR-gated and DEFAULT_ADMIN can
 ///      split/rotate duties (the separation-of-duties posture).
@@ -93,7 +109,11 @@ contract RolesTest is Test {
         IdentityRegistryRolesV2 impl = new IdentityRegistryRolesV2();
         // Empty init data: the proxy's Initializable/Ownable storage is untouched
         // by construction, so we can set it to mirror a live v1 Ownable proxy.
-        ERC1967Proxy p = new ERC1967Proxy(address(impl), "");
+        // OZ v5.6.0 made the stock ERC1967Proxy constructor revert
+        // ERC1967ProxyUninitialized() on empty _data, so the simulation needs the
+        // documented opt-out. Test-only: every production construction site passes
+        // real init calldata and is unaffected.
+        ERC1967Proxy p = new UninitializedProxy(address(impl), "");
         proxy = IdentityRegistryRolesV2(address(p));
         // Legacy state: initialized == 1, Ownable._owner == ownerSlotValue.
         vm.store(address(p), INITIALIZABLE_SLOT, bytes32(uint256(1)));

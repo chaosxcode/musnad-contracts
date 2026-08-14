@@ -16,7 +16,7 @@ The security model is defined in ADR-0072 (internal design doc, not published).
 | `LightweightVerifier` | Single-call composite validity check for on-chain consumers | No | none (stateless, no funds) |
 | `PoolAccessRegistry` | Pilot access gate: verifier-granted per-address swap expiry | No | roles |
 | `OnchainIdAccessGate` | ERC-3643 `isVerified` wrapper behind `IPoolAccessGate` | No | none (stateless, no funds) |
-| `MusnadAccessHook` | Uniswap v4 `beforeSwap` gate (tx.origin, EOA-only) | No | immutable `rescuer` |
+| `MusnadAccessHook` | Uniswap v4 `beforeSwap` gate. **Known-defective `tx.origin` gating, see below** | No | immutable `rescuer` |
 | `base/MusnadAdminUpgradeable` | Shared roles + pause + rescue + UUPS auth (registries) | abstract | — |
 | `base/MusnadAdmin` | Non-upgradeable analog (pool registry) | abstract | — |
 | `base/RoleMigration`, `migrations/RegistryRolesV2` | One-time live-proxy role migration | — | — |
@@ -26,7 +26,7 @@ The security model is defined in ADR-0072 (internal design doc, not published).
 
 ## Dependencies (pinned)
 
-OpenZeppelin Contracts + Contracts-Upgradeable v5.0.2; forge-std v1.9.4; Uniswap v4-core / v4-periphery /
+OpenZeppelin Contracts + Contracts-Upgradeable v5.6.1; forge-std v1.9.4; Uniswap v4-core / v4-periphery /
 uniswap-hooks (for the hook); `@erc3643` + `@onchain-id` + OZ v4 (for the ONCHAINID gate). solc **0.8.24**
 (pinned) for the Musnad core; **^0.8.26** for the Uniswap-hook stack (uniswap-hooks `BaseHook` requires it);
 `evm_version = cancun`. See `.gitmodules` and `remappings.txt`.
@@ -70,8 +70,61 @@ already-deployed Ownable2Step proxies migrate onto the role model without moving
 `RoleMigration.migrateToRoles` grants roles to the pre-existing owner (read from the legacy Ownable slot);
 it is front-run-safe and fresh-proxy-safe. Existing issued credentials are unaffected (off-chain ML-DSA
 artifacts; stable proxy addresses; unchanged storage + read ABI + issuer write path). Guards:
-`storage-layout/` golden snapshots + `make storage-check`, `test/Roles.t.sol` (migration logic), and
-`test/ForkContinuity.t.sol` (Sepolia-fork credential-continuity, the gate before any live migration).
+`storage-layout/` golden snapshots + `make storage-check`, the OpenZeppelin upgrades validator
+(`make upgrade-check`, authoritative), `test/Roles.t.sol` (migration logic, offline and
+deterministic), and `test/ForkContinuity.t.sol` (continuity against a fork of the LIVE proxies,
+the hard gate before any live upgrade; it covers the rollback leg too).
+
+A caution about that last one, since it is exactly the failure mode this review kept finding.
+An earlier version of it upgraded the live Sepolia proxy to a `*RolesV2` implementation and
+called `migrateToRoles`, and this document called it the gate before any live migration. Its
+premise had expired: the ADR-0072 hardened **redeploy** replaced that Ownable2Step proxy with a
+freshly initialized one, so the live proxy now has an empty legacy Ownable slot and
+`_initialized == 1`, and `migrateToRoles` against it reverts `ZeroAddress`. The test would have
+failed had anyone run it, and nobody did, because it skips without env. It now asserts what the
+fork actually is, and it has been run against live Sepolia and Base Sepolia.
+
+## What the live deployments actually run
+
+ADR-0073 records that "live bytecode differs from a fresh build only inside the UUPS
+`__self` immutable slots". That is true of the three Sepolia core contracts and **is not a
+statement about every live address**. An auditor who diffs everything in `deployments/`
+against a fresh build of this tree will find three deliberate divergences:
+
+1. **Base Sepolia's three implementations are `*RolesV2`**, not the canonical registries.
+   The proxies were hardened in place by `MigrateToRoles`, so the proxy addresses never
+   moved and only the implementations did (`deployments/84532.json`).
+2. **Sepolia's `CscaRegistry` implementation is `CscaRegistryRolesV2`** for the same reason.
+3. **The live `MusnadAccessHook` predates `rescueERC20`** and does not carry it. Its address
+   is CREATE2 salt-mined and is not being re-mined, so the source here is ahead of the chain
+   by design.
+
+So four live proxies currently run the transitional `*RolesV2` implementations. Those are
+therefore in scope, not merely historical, and the storage-layout golden and the upgrades
+validator both cover them.
+
+Beware one address: Base Sepolia's live `identityRegistry` proxy shares its address with
+Sepolia's **retired** `lightweightVerifier`. Same deployer, same nonce, different chains.
+Both `deployments/*.json` records say so; never resolve that address without a chain id.
+
+## Governance risks that are accepted, not solved
+
+- **Separation of duties is nominal today.** No contract calls `_setRoleAdmin`, so every
+  role's admin is `DEFAULT_ADMIN_ROLE` by OpenZeppelin's default. In the configuration this
+  document describes as the production goal (multisig holds admin, a `TimelockController`
+  holds `UPGRADER_ROLE`), the multisig can simply `grantRole(UPGRADER_ROLE, itself)` and
+  upgrade immediately, **bypassing the timelock**. ADR-0072's "upgrades are delayed and
+  observable" is therefore unenforced by the contracts.
+
+  Deliberately not fixed here. The fix is to make `UPGRADER_ROLE` self-administered, and
+  doing that while a single EOA holds every role on every proxy would convert one lost key
+  into permanently un-upgradeable proxies. It belongs to the timelock ceremony, as its first
+  step, not before one exists.
+- **A sole admin can brick governance.** `DEFAULT_ADMIN_ROLE` can `renounceRole` itself
+  (inherited OpenZeppelin behaviour), and today one EOA,
+  `0x1B19828f5CAC60e062A0b79C372F65d07D28B919`, holds all four roles on all six proxies.
+  There is no second key anywhere. `script/HandoffRoles.s.sol` exists to split duties and has
+  not been run.
 
 ## Threat model / trust assumptions
 
@@ -84,34 +137,82 @@ artifacts; stable proxy addresses; unchanged storage + read ABI + issuer write p
   off-chain).
 - **Admin/timelock/multisig:** governs upgrades, pause, rescue, and role grants.
 
+## Known defects retained for the pilot
+
+- **`MusnadAccessHook` gates on `tx.origin`. This is a defect, not a limitation**, and an earlier
+  revision of this document understated it as an EOA-only caveat. It breaks in both directions, and
+  `test/MusnadAccessHookOrigin.t.sol` executes both:
+  - **False negative.** Under ERC-4337 bundling and EIP-7702 sponsored or relayed flows, `tx.origin`
+    is the bundler or relayer rather than the granted account, so a correctly credentialed holder is
+    denied. EIP-7702 is live on the chains this pilot targets, so this is present behaviour.
+  - **False positive.** `tx.origin` authorises the whole call tree, not one swap. Any contract a
+    granted EOA calls can, in that same transaction, swap in the gated pool for an ungranted third
+    party and with that party's tokens.
+
+  The replacement is a verifier-signed EIP-712 attestation in `hookData` bound to
+  `(poolId, swapper, deadline, nonce)`, with an allowlisted compliant-router fallback authenticating
+  on `sender`. Not built yet: the live pilot hook is CREATE2 salt-mined and is not being re-mined.
+  Note also that the live hook predates `rescueERC20` and does not carry it.
+
 ## Known / accepted design caveats
 
-- `MusnadAccessHook` gates on `tx.origin` (EOA-only, pilot). Documented in the hook: production would route
-  swaps through a compliant router or verify a verifier-signed attestation in `hookData`.
 - Registries are append-only (no deletes); `RevocationRegistry.isRootRecent` scans at most `MAX_RECENT_SCAN`
-  (100) epochs, older history via an off-chain indexer.
+  (100) epochs, older history via an off-chain indexer. The worst case is caller-reachable:
+  `LightweightVerifier.isCredentialValid` forwards a caller-supplied window into it, so an on-chain
+  consumer can drive it to ~100 iterations of two cold SLOADs.
+- `CscaRegistry.anchorCscaBatch` loops over calldata with no cap. It is `REGISTRAR_ROLE`-gated and
+  atomic, so an over-large batch reverts wholesale and grieves nobody, and duplicates are skipped so a
+  batch is re-runnable. The full ICAO masterlist does not fit in one block: chunk it.
 - `OnchainIdAccessGate.isAllowed` is fail-safe: a reverting registry returns `false`, never bricks `beforeSwap`.
 - Stateless `LightweightVerifier` / `OnchainIdAccessGate` have no admin and no rescue by design.
 
 ## Invariants (see `test/Invariants.t.sol`)
 
-- A registry never accrues ETH (no `receive`/`payable`).
+- **ETH is never stranded.** A registry's balance equals exactly what was force-fed via `selfdestruct`
+  minus what was rescued, so no unaccounted ingress exists and everything that lands is recoverable.
+  This replaces an earlier `invariant_no_eth_accrues`, which asserted `balance == 0` while no handler
+  ever attempted a delivery, and so could not fail. The handler now exercises the one ingress that
+  works and the two that must not (a plain send, and a payable `upgradeToAndCall`).
 - Registration is append-only (a registered issuer stays registered); the key epoch is monotonic (>= 1).
 
 ## How to run
 
 ```
 forge build
-forge test                 # unit + fuzz + invariants (89 unit + invariants; 1 fork test skips w/o RPC)
-make storage-check         # storage-layout drift guard
+forge test                 # unit + invariants (128 pass; 4 fork tests skip without RPC env; 132 total)
+make storage-check         # storage-layout drift guard (readable diff)
+make upgrade-check         # OpenZeppelin upgrades validator (authoritative)
+make solc-check            # the resolved compiler set matches solc-pins.json
+make bytecode-check        # creation bytecode matches bytecode-hashes.json
+make vendored-check        # the four vendored trees are unmodified
+make coverage-check        # src/ line coverage against the floor
 make slither               # static analysis (pip install slither-analyzer)
 make lint                  # solhint (npm i -g solhint)
-forge coverage --report summary   # or: make coverage
+make ci                    # everything above except slither/solhint
 ```
 
+`make solc-check` and `make bytecode-check` are what make this repository's central
+claim checkable. `foundry.toml` pins no `solc`, because the Musnad core pins an exact
+0.8.24 while the hook stack requires ^0.8.26 and the vendored Tokeny stack pins 0.8.17,
+so Foundry selects per compilation unit. Without a record of what a build resolves to
+and what it produces, a reader could compile this source and get different bytecode from
+the deployed implementations with nothing anywhere saying so. `solc-pins.json` records
+the compiler set; `bytecode-hashes.json` records a keccak of each deployable's creation
+bytecode.
+
+`make storage-check` and `make upgrade-check` answer different questions and both are gates.
+The storage golden is the human-readable diff, but it only sees a contract's own declared
+slots: it cannot see an ERC-7201 namespace or a base-class reordering. The upgrades validator
+is what mechanically proves the premise `MusnadAdminUpgradeable` rests on, namely that the
+admin base adds no sequential storage because every OpenZeppelin module it inherits is
+namespaced. Gate 2 additionally checks storage compatibility against a committed
+`reference-build-info/` snapshot of the previously deployed revision.
+
 The Sepolia-fork continuity test runs only with `SEPOLIA_RPC_URL` + `IDENTITY_REGISTRY` + `CONTINUITY_DID` set.
-CI runs exactly the above on every push and pull request: build, test, storage-check, coverage and
-slither (fails on High), with solhint informational pending triage. The workflow is
+CI runs exactly the above on every push and pull request: build, test, storage-check,
+the compiler/bytecode/vendored reproducibility guards, upgrade-check, coverage gated on
+`src/`, and slither (fails on Medium and above). Solhint is a gate on errors; its warnings
+are reported but not gated, and clearing them is a separate mechanical sweep. The workflow is
 `.github/workflows/ci-contracts.yml` in the development repository and
 `.github/workflows/ci.yml` in the published `musnad-contracts` repository; the steps are the same.
 

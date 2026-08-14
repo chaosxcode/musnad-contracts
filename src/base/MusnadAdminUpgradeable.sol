@@ -3,7 +3,12 @@ pragma solidity 0.8.24;
 
 import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
-import {ReentrancyGuardUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
+// Not the -upgradeable package: OpenZeppelin flagged ReentrancyGuard stateless in
+// v5.5 and stopped transpiling it, so ReentrancyGuardUpgradeable no longer exists.
+// The replacement is storage-identical (same ERC-7201 slot
+// 0x9b779b17...cc55f00), declares no state variable, and treats an uninitialized
+// slot as not-entered, so the live proxies migrate onto it without a write.
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -41,10 +46,31 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 abstract contract MusnadAdminUpgradeable is
     AccessControlUpgradeable,
     PausableUpgradeable,
-    ReentrancyGuardUpgradeable,
+    ReentrancyGuard,
     UUPSUpgradeable
 {
     using SafeERC20 for IERC20;
+
+    /// @dev Continuity declaration for the reentrancy-guard namespace. Not read or
+    ///      written by anything here.
+    ///
+    ///      The live proxies were deployed against OZ v5.0.2, whose
+    ///      `ReentrancyGuardUpgradeable` DECLARED this namespace as an annotated
+    ///      struct. The v5.6.1 replacement writes the very same slot
+    ///      (0x9b779b17...cc55f00, verified identical in both versions) but reaches
+    ///      it through `StorageSlot` and declares no struct, so from an upgrade
+    ///      checker's point of view a namespace vanished between the deployed
+    ///      implementation and this one. No byte moves and nothing else claims the
+    ///      slot, but "a namespace disappeared" is exactly the shape of a real
+    ///      storage bug, so it is declared here rather than waived. This is the
+    ///      remedy the OpenZeppelin upgrades validator itself prescribes.
+    ///
+    ///      ERC-7201 namespaced structs occupy no sequential slot, so this adds no
+    ///      storage. The `__gap`-less base contract stays `__gap`-less.
+    /// @custom:storage-location erc7201:openzeppelin.storage.ReentrancyGuard
+    struct ReentrancyGuardStorage {
+        uint256 _status;
+    }
 
     bytes32 public constant UPGRADER_ROLE = keccak256("UPGRADER_ROLE");
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
@@ -64,8 +90,12 @@ abstract contract MusnadAdminUpgradeable is
     function __MusnadAdmin_init(address admin) internal onlyInitializing {
         __AccessControl_init();
         __Pausable_init();
-        __ReentrancyGuard_init();
-        __UUPSUpgradeable_init();
+        // No __ReentrancyGuard_init and no __UUPSUpgradeable_init. Both modules
+        // are `@custom:stateless` from OZ v5.5 and neither declares an
+        // initializer any more: the upgradeable package now re-exports the
+        // canonical contracts rather than transpiling them. The reentrancy slot
+        // reads 0 (not-entered), which is correct, and UUPS held no state to
+        // initialize in the first place.
         _grantAllAdminRoles(admin);
     }
 
@@ -108,6 +138,15 @@ abstract contract MusnadAdminUpgradeable is
     /// @dev DEFAULT_ADMIN only; reentrancy-guarded. These contracts have no
     ///      `receive`/`payable` path, so a balance can only arise via `selfdestruct`
     ///      or a coinbase; this is a belt-and-suspenders recovery.
+    ///
+    ///      `test/EthAccrual.t.sol` now checks that claim instead of asserting it.
+    ///      One candidate route was investigated and ruled out: `upgradeToAndCall`
+    ///      IS payable and `ERC1967Utils` only calls `_checkNonPayable()` on empty
+    ///      data, so value plus non-empty data looks like a way in. It is not one
+    ///      here, because the non-empty branch delegatecalls the new implementation
+    ///      and no function on any registry is payable, so solc's own callvalue
+    ///      check rejects it. Adding a single payable function to a registry would
+    ///      open that door; the test fails if anyone does.
     function rescueETH(address to, uint256 amount)
         external
         onlyRole(DEFAULT_ADMIN_ROLE)

@@ -29,6 +29,7 @@ interface IRevocationRegistry {
 
     error NotIssuer(address caller, address expected);
     error UnknownIssuer(string did);
+    error IssuerInactive(string did);
     error AlreadyRevoked(bytes32 cid);
 
     // ───────────── Mutators (onlyIssuer) ─────────────

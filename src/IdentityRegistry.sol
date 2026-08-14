@@ -113,6 +113,27 @@ contract IdentityRegistry is MusnadAdminUpgradeable, IIdentityRegistry {
     }
 
     /// @inheritdoc IIdentityRegistry
+    /// @dev Administrative write, so unlike `deactivateIssuer` it is paused-gated.
+    ///      The asymmetry is deliberate: killing a compromised issuer must always
+    ///      be possible, restoring one must not bypass an emergency pause.
+    ///
+    ///      Without this, deactivation was irreversible. `active` was set true only
+    ///      inside `registerIssuer`, which reverts `AlreadyRegistered` for a known
+    ///      DID, so one mistaken REGISTRAR call permanently invalidated every
+    ///      credential that issuer had ever issued, and recovery meant a UUPS
+    ///      upgrade plus a live ceremony.
+    function reactivateIssuer(string calldata did)
+        external
+        onlyRole(REGISTRAR_ROLE)
+        whenNotPaused
+    {
+        IssuerRecord storage rec = _issuers[did];
+        if (!rec.registered) revert NotRegistered(did);
+        rec.active = true;
+        emit IssuerReactivated(did, did, rec.currentEpoch);
+    }
+
+    /// @inheritdoc IIdentityRegistry
     function setChainOperator(string calldata did, address operator)
         external
         onlyRole(REGISTRAR_ROLE)

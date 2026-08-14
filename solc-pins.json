@@ -1,0 +1,13 @@
+{
+  "why": "foundry.toml deliberately pins no solc, because the Musnad core pins an exact 0.8.24 while the uniswap-hooks BaseHook stack requires ^0.8.26 and the vendored Tokeny stack pins 0.8.17. Foundry therefore auto-selects per compilation unit. That is the right call for the build, but it means nothing recorded WHICH compilers a given tree resolves to, so an auditor cloning the published repository could not reproduce our bytecode. This file records the exact set; script/check-solc-pins.sh enforces it.",
+  "allowed": [
+    "0.8.17+commit.8df45f5f",
+    "0.8.24+commit.e11b9ed9",
+    "0.8.26+commit.8a97fa7a"
+  ],
+  "notes": {
+    "0.8.17+commit.8df45f5f": "vendored ONCHAINID / ERC-3643 (Tokeny) stack, script/DeployOnchainIdStack.s.sol and test/OnchainIdStackHarness.sol",
+    "0.8.24+commit.e11b9ed9": "the Musnad core: registries, admin bases, migrations, interfaces",
+    "0.8.26+commit.8a97fa7a": "MusnadAccessHook and OnchainIdAccessGate, which uniswap-hooks BaseHook forces to ^0.8.26"
+  }
+}

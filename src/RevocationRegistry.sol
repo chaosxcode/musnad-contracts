@@ -58,10 +58,31 @@ contract RevocationRegistry is MusnadAdminUpgradeable, IRevocationRegistry {
         _;
     }
 
+    /// @dev `onlyIssuer` plus a liveness check, for administrative writes only.
+    ///
+    ///      `onlyIssuer` authenticates the chain operator and nothing else, and
+    ///      `deactivateIssuer` never clears the operator. So a deactivated issuer
+    ///      could keep advancing its Merkle root: after the documented incident
+    ///      response ("deactivate the compromised issuer") the compromised key
+    ///      still worked here, and the two registries disagreed about the same
+    ///      incident. Deliberately NOT applied to `revoke`, for the same reason
+    ///      that write is not paused-gated.
+    modifier onlyActiveIssuer(string calldata did) {
+        address expected = identityRegistry.getChainOperator(did);
+        if (expected == address(0)) revert UnknownIssuer(did);
+        if (msg.sender != expected) revert NotIssuer(msg.sender, expected);
+        if (!identityRegistry.isActive(did)) revert IssuerInactive(did);
+        _;
+    }
+
     // ───────────── Mutators ─────────────
 
     /// @inheritdoc IRevocationRegistry
-    function updateRoot(string calldata did, bytes32 root) external onlyIssuer(did) whenNotPaused {
+    function updateRoot(string calldata did, bytes32 root)
+        external
+        onlyActiveIssuer(did)
+        whenNotPaused
+    {
         uint256 newEpoch = _currentEpoch[did] + 1;
         _currentEpoch[did] = newEpoch;
         _rootHistory[did][newEpoch] = RootRecord({root: root, timestamp: uint64(block.timestamp)});

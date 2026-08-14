@@ -34,11 +34,18 @@ abstract contract RoleMigration is MusnadAdminUpgradeable {
 
     /// @notice One-time migration entrypoint: initialize the admin-layer storage
     ///         and grant all admin roles to the pre-existing owner. See docs.
+    /// @dev    The tag below tells the OpenZeppelin upgrades validator that this
+    ///         reinitializer IS the initializer for the transitional *RolesV2
+    ///         impls: it calls every parent `__*_init`. The validator skips
+    ///         `reinitializer` functions unless told otherwise, so without it the
+    ///         body is never checked. Keep the tag on its own line with no prose:
+    ///         trailing text on an oz-upgrades NatSpec tag is parsed as arguments.
+    /// @custom:oz-upgrades-validate-as-initializer
     function migrateToRoles() external reinitializer(2) {
         __AccessControl_init();
         __Pausable_init();
-        __ReentrancyGuard_init();
-        __UUPSUpgradeable_init();
+        // No __ReentrancyGuard_init / __UUPSUpgradeable_init: both modules are
+        // stateless from OZ v5.5 and no longer declare initializers.
         _grantAllAdminRoles(_legacyOwner());
     }
 

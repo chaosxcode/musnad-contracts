@@ -31,6 +31,9 @@ interface IIdentityRegistry {
     /// @notice Emitted when an issuer is deactivated (history preserved, not deleted).
     event IssuerDeactivated(string indexed didIndex, string did, uint256 epoch);
 
+    /// @notice Emitted when a deactivated issuer is restored to active.
+    event IssuerReactivated(string indexed didIndex, string did, uint256 epoch);
+
     /// @notice Emitted when an issuer's chain-operator address (the EOA / contract
     ///         allowed to call RevocationRegistry on behalf of this DID) changes.
     event ChainOperatorSet(string indexed didIndex, string did, address oldOperator, address newOperator);
@@ -59,6 +62,8 @@ interface IIdentityRegistry {
     ) external;
 
     function deactivateIssuer(string calldata did) external;
+
+    function reactivateIssuer(string calldata did) external;
 
     function setChainOperator(string calldata did, address operator) external;
 

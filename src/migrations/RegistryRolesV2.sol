@@ -18,8 +18,23 @@ import {RoleMigration} from "../base/RoleMigration.sol";
 ///         whose `initialize` already grants roles. `migrateToRoles` is safe even
 ///         if mistakenly targeted at a fresh proxy (it reverts; see RoleMigration).
 
+// The three `missing-initializer` waivers below are deliberate, and the reason is
+// the same for each. These are upgrade targets for an ALREADY-INITIALIZED live
+// proxy, never a fresh deploy (see the note above), so a fresh `initialize` would
+// be the wrong shape: the storage it would write is already written.
+// `RoleMigration.migrateToRoles` is the initializer for this path and carries
+// `@custom:oz-upgrades-validate-as-initializer` so the validator checks its body.
+// Without the waiver the validator reports "Missing initializer" and declines to
+// check the three contracts that four live proxies are currently running.
+//
+// The tag takes ONLY its argument list: any prose on the same NatSpec tag is
+// parsed as an argument and throws "argument not recognized".
+
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract IdentityRegistryRolesV2 is IdentityRegistry, RoleMigration {}
 
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract RevocationRegistryRolesV2 is RevocationRegistry, RoleMigration {}
 
+/// @custom:oz-upgrades-unsafe-allow missing-initializer
 contract CscaRegistryRolesV2 is CscaRegistry, RoleMigration {}
