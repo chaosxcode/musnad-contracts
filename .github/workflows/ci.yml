@@ -49,8 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          # Restore the pinned dependency submodules deterministically.
-          submodules: true
+          # Restore the pinned dependency submodules deterministically. RECURSIVE
+          # because v4-core declares its own lib/solmate, which a one-level checkout
+          # never fetches: nothing needed it until a test imported the concrete
+          # PoolManager, at which point the published repo could not build at all.
+          submodules: recursive
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1
@@ -112,7 +115,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          submodules: true
+          submodules: recursive
       - name: Slither
         uses: crytic/slither-action@f197989dea5b53e986d0f88c60a034ddd77ec9a8 # v0.4.0
         with:
@@ -130,7 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          submodules: true
+          submodules: recursive
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '20'
