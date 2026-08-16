@@ -13,7 +13,16 @@ interface ILightweightVerifier {
     ///   - the credential ID has NOT been revoked,
     ///   - the supplied root was the current root within the freshness window.
     ///
-    /// Intended to fit within the ≤ 50,000 gas budget for on-chain consumers.
+    /// GAS: this is NOT a ≤ 50,000 gas call, which earlier revisions of this
+    /// comment claimed. The dominant term is `RevocationRegistry.isRootRecent`,
+    /// which walks back up to MAX_RECENT_SCAN (100) epochs reading a two-slot
+    /// RootRecord, so roughly 100 x 2 cold SLOADs, about 420,000 gas, plus the
+    /// rest of the composite check. The cheap path (a root in the newest epoch,
+    /// or a window that exits on the first record) is the common case and costs
+    /// a few thousand, but an on-chain consumer sizing a stipend must budget for
+    /// the worst case, which a caller can reach by passing a large `windowSec`.
+    /// A bounded variant that lets the caller cap the scan is tracked; until it
+    /// exists, do not call this from a context with a fixed low gas stipend.
     /// @dev Cost is NOT constant: the root check walks back through the issuer's
     ///      epochs, so a large `freshnessWindowSec` can push this well past the
     ///      budget above. A consumer forwarding an untrusted window should bound it.

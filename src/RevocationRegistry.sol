@@ -93,10 +93,29 @@ contract RevocationRegistry is MusnadAdminUpgradeable, IRevocationRegistry {
         onlyActiveIssuer(did)
         whenNotPaused
     {
-        uint256 newEpoch = _currentEpoch[did] + 1;
+        uint256 prevEpoch = _currentEpoch[did];
+        uint256 newEpoch = prevEpoch + 1;
         _currentEpoch[did] = newEpoch;
-        _rootHistory[did][newEpoch] = RootRecord({root: root, timestamp: uint64(block.timestamp)});
-        emit RootUpdated(did, did, root, newEpoch, block.timestamp);
+
+        // Recorded timestamps must never decrease across epochs, because
+        // [isRootRecent] exits its backward scan the moment it sees an epoch
+        // older than the window, on the assumption that earlier epochs are older
+        // still. That assumption is a property of the CHAIN, not of this
+        // contract, and it is not guaranteed everywhere we anchor.
+        //
+        // CLAMPED rather than reverted, deliberately. Reverting would let a
+        // chain-level timestamp anomaly block revocation-root updates outright,
+        // and blocking revocation is the one failure direction this registry must
+        // never take: the same reason `revoke` is callable while paused. Clamping
+        // can only make a root look marginally NEWER, bounded by the chain's own
+        // drift, and it keeps the scan's invariant true by construction.
+        uint64 ts = uint64(block.timestamp);
+        if (prevEpoch != 0) {
+            uint64 prevTs = _rootHistory[did][prevEpoch].timestamp;
+            if (ts < prevTs) ts = prevTs;
+        }
+        _rootHistory[did][newEpoch] = RootRecord({root: root, timestamp: ts});
+        emit RootUpdated(did, did, root, newEpoch, ts);
     }
 
     /// @inheritdoc IRevocationRegistry

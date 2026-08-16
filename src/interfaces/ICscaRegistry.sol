@@ -71,6 +71,11 @@ interface ICscaRegistry {
     error ZeroCertHash();
     error EmptyCountryCode();
     error InvalidValidityWindow(uint64 validFrom, uint64 validTo);
+    /// @notice `tightenValidTo` was asked to move the window LATER. Use
+    ///         `extendValidTo`, which is DEFAULT_ADMIN-gated for that reason.
+    error ValidityNotTightened(uint64 current, uint64 requested);
+    /// @notice The provenance `source` string exceeded MAX_SOURCE_LENGTH.
+    error SourceTooLong(uint256 length);
 
     // ───────────── Mutators (REGISTRAR_ROLE) ─────────────
 
@@ -110,24 +115,39 @@ interface ICscaRegistry {
     /// @return anchored How many entries were newly anchored by this call.
     function anchorCscaBatch(CscaInput[] calldata entries) external returns (uint256 anchored);
 
-    /// @notice Tighten (or extend) an anchored CSCA's validity end. Append-only
-    ///         retirement of a withdrawn / rotated anchor; never deletes.
-    /// @dev REGISTRAR_ROLE, and blocked while paused. Reverts `NotAnchored`, or
-    ///      `InvalidValidityWindow` if the new end precedes the recorded `validFrom`.
+    /// @notice Retire an anchored CSCA earlier. Append-only retirement of a
+    ///         withdrawn / rotated anchor; never deletes, and never extends.
+    /// @dev REGISTRAR_ROLE, and blocked while paused. Reverts `NotAnchored`,
+    ///      `InvalidValidityWindow` if the new end precedes the recorded
+    ///      `validFrom`, or `ValidityNotTightened` if it is LATER than the current
+    ///      end. That last one is the point of the split: this used to be one
+    ///      `setValidTo` that moved the window either way under an operational
+    ///      key, so a compromised registrar could resurrect a withdrawn CSCA by
+    ///      pushing `validTo` back into the future.
     ///      Retiring an anchor RETROACTIVELY invalidates it: [isValidAt] compares
     ///      against the window as it stands now, so a credential issued while the
     ///      anchor was valid will stop passing the CSCA tier once the window is
     ///      tightened past its issuance time. That is the intended behaviour for a
     ///      withdrawn CSCA and it is not a historical record.
     /// @param certHash The anchored certificate hash to amend.
+    /// @param validTo The new window end, unix seconds, inclusive. Must be <= the
+    ///        current end.
+    function tightenValidTo(bytes32 certHash, uint64 validTo) external;
+
+    /// @notice Extend an anchored CSCA's validity end, un-retiring it.
+    /// @dev DEFAULT_ADMIN_ROLE, not REGISTRAR_ROLE, and blocked while paused. The
+    ///      privilege split exists because this is the direction that can make a
+    ///      withdrawn CSCA trusted again; production holds DEFAULT_ADMIN in a
+    ///      multisig while REGISTRAR runs day-to-day anchoring (ADR-0072).
+    /// @param certHash The anchored certificate hash to amend.
     /// @param validTo The new window end, unix seconds, inclusive.
-    function setValidTo(bytes32 certHash, uint64 validTo) external;
+    function extendValidTo(bytes32 certHash, uint64 validTo) external;
 
     // ───────────── Views ─────────────
 
     /// @notice Whether this certificate hash has ever been anchored.
     /// @dev Does not revert. Says nothing about validity: an anchor retired via
-    ///      [setValidTo] is still anchored. Use [isValidAt] to decide trust.
+    ///      [tightenValidTo] is still anchored. Use [isValidAt] to decide trust.
     /// @param certHash The certificate hash to look up.
     /// @return True if an entry exists.
     function isAnchored(bytes32 certHash) external view returns (bool);
@@ -161,7 +181,7 @@ interface ICscaRegistry {
     function countryOf(bytes32 certHash) external view returns (string memory);
 
     /// @notice Number of distinct CSCA hashes ever anchored (append-only count).
-    /// @dev Never decreases, including when an anchor is retired via [setValidTo],
+    /// @dev Never decreases, including when an anchor is retired via [tightenValidTo],
     ///      so this is not a count of currently-valid anchors.
     /// @return The total number of anchored certificate hashes.
     function count() external view returns (uint256);

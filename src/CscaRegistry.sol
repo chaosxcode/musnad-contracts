@@ -21,6 +21,13 @@ import {ICscaRegistry} from "./interfaces/ICscaRegistry.sol";
 ///         include passport-v1, so non-passport deployments carry no contract
 ///         and no cost. A trailing `__gap` reserves room for future fields.
 contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
+    /// @notice Longest accepted provenance `source` string, in bytes.
+    /// @dev A constant, so it occupies no storage and is safe to add to a live
+    ///      upgradeable contract. 256 is generous for "ICAO PKD" or a URL; the
+    ///      cap exists because the field was previously unbounded AND unvalidated,
+    ///      so a buggy registrar could write megabytes of state in one call.
+    uint256 public constant MAX_SOURCE_LENGTH = 256;
+
     mapping(bytes32 => CscaRecord) private _certs;
 
     /// @dev Append-only count of distinct hashes ever anchored.
@@ -53,7 +60,7 @@ contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
         string calldata countryCode,
         string calldata source
     ) external onlyRole(REGISTRAR_ROLE) whenNotPaused {
-        _validate(certHash, validFrom, validTo, countryCode);
+        _validate(certHash, validFrom, validTo, countryCode, source);
         if (_certs[certHash].registered) revert AlreadyAnchored(certHash);
         _anchor(certHash, validFrom, validTo, countryCode, source);
     }
@@ -70,7 +77,7 @@ contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
             // Idempotent: silently skip hashes already on file so the
             // one-time catch-up + every bundle-refresh diff can be re-run.
             if (!_certs[e.certHash].registered) {
-                _validate(e.certHash, e.validFrom, e.validTo, e.countryCode);
+                _validate(e.certHash, e.validFrom, e.validTo, e.countryCode, e.source);
                 _anchor(e.certHash, e.validFrom, e.validTo, e.countryCode, e.source);
                 unchecked {
                     anchored++;
@@ -83,9 +90,35 @@ contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
     }
 
     /// @inheritdoc ICscaRegistry
-    function setValidTo(bytes32 certHash, uint64 validTo)
+    /// @dev Split from the former `setValidTo`, which allowed the window to move
+    ///      in EITHER direction under REGISTRAR_ROLE. That let an operational key
+    ///      resurrect a withdrawn or rotated CSCA: push `validTo` back into the
+    ///      future and `isValidAt` starts answering true again for passports that
+    ///      should now fail. Retiring a CSCA early is the safe direction and stays
+    ///      with the registrar; extending is the dangerous one and moves to
+    ///      DEFAULT_ADMIN. Same asymmetry as deactivateIssuer / reactivateIssuer.
+    function tightenValidTo(bytes32 certHash, uint64 validTo)
         external
         onlyRole(REGISTRAR_ROLE)
+        whenNotPaused
+    {
+        CscaRecord storage rec = _certs[certHash];
+        if (!rec.registered) revert NotAnchored(certHash);
+        if (validTo < rec.validFrom) revert InvalidValidityWindow(rec.validFrom, validTo);
+        // The whole point of the split: never later than it already is.
+        if (validTo > rec.validTo) revert ValidityNotTightened(rec.validTo, validTo);
+        uint64 old = rec.validTo;
+        rec.validTo = validTo;
+        emit CscaValidToUpdated(certHash, old, validTo);
+    }
+
+    /// @inheritdoc ICscaRegistry
+    /// @dev DEFAULT_ADMIN, not REGISTRAR. Extending a validity window un-retires a
+    ///      CSCA, so it belongs with the key that production holds in a multisig
+    ///      rather than the one that runs day-to-day anchoring (ADR-0072).
+    function extendValidTo(bytes32 certHash, uint64 validTo)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
         whenNotPaused
     {
         CscaRecord storage rec = _certs[certHash];
@@ -130,11 +163,17 @@ contract CscaRegistry is MusnadAdminUpgradeable, ICscaRegistry {
         bytes32 certHash,
         uint64 validFrom,
         uint64 validTo,
-        string calldata countryCode
+        string calldata countryCode,
+        string calldata source
     ) private pure {
         if (certHash == bytes32(0)) revert ZeroCertHash();
         if (bytes(countryCode).length == 0) revert EmptyCountryCode();
         if (validTo < validFrom) revert InvalidValidityWindow(validFrom, validTo);
+        // `source` was accepted unbounded and never reached this function at all.
+        // It is provenance text ("ICAO PKD", a URL), so 256 bytes is generous;
+        // without a cap a buggy registrar can write megabytes into state and turn
+        // a routine anchor into a transaction nobody can afford to land.
+        if (bytes(source).length > MAX_SOURCE_LENGTH) revert SourceTooLong(bytes(source).length);
     }
 
     function _anchor(

@@ -127,16 +127,16 @@ contract CscaRegistryTest is Test {
         assertFalse(reg.isValidAt(CSCA_DE, FROM + 1));
     }
 
-    // ───────────── setValidTo (append-only retirement) ─────────────
+    // ───────────── tightenValidTo (append-only retirement) ─────────────
 
-    function test_setValidTo_retires_anchor_and_emits() public {
+    function test_tightenValidTo_retires_anchor_and_emits() public {
         vm.startPrank(owner);
         reg.anchorCsca(CSCA_US, FROM, TO, "US", "us.pem");
 
         uint64 newTo = FROM + 100;
         vm.expectEmit(true, false, false, true);
         emit ICscaRegistry.CscaValidToUpdated(CSCA_US, TO, newTo);
-        reg.setValidTo(CSCA_US, newTo);
+        reg.tightenValidTo(CSCA_US, newTo);
         vm.stopPrank();
 
         // Still anchored (append-only), but now invalid after the new end.
@@ -145,17 +145,17 @@ contract CscaRegistryTest is Test {
         assertFalse(reg.isValidAt(CSCA_US, newTo + 1));
     }
 
-    function test_setValidTo_reverts_for_unanchored() public {
+    function test_tightenValidTo_reverts_for_unanchored() public {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(ICscaRegistry.NotAnchored.selector, CSCA_DE));
-        reg.setValidTo(CSCA_DE, TO);
+        reg.tightenValidTo(CSCA_DE, TO);
     }
 
-    function test_setValidTo_reverts_for_non_owner() public {
+    function test_tightenValidTo_reverts_for_non_owner() public {
         vm.prank(owner);
         reg.anchorCsca(CSCA_US, FROM, TO, "US", "us.pem");
         vm.prank(stranger);
         vm.expectRevert();
-        reg.setValidTo(CSCA_US, FROM + 1);
+        reg.tightenValidTo(CSCA_US, FROM + 1);
     }
 }

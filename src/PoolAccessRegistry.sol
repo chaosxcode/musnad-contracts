@@ -60,13 +60,16 @@ contract PoolAccessRegistry is MusnadAdmin, IPoolAccessGate {
     /// @notice Grant `account` swap access until `expiry` (unix seconds). Granter only.
     /// @dev Reverts if `expiry` is not in the future so a grant is never a no-op.
     ///      Administrative write: blocked while paused.
-    /// @param account The address to allow. NOT checked against the zero address,
-    ///        despite `ZeroAddressArg` existing for the constructor: granting to zero
-    ///        is harmless because nothing can call as `address(0)`.
+    /// @param account The address to allow. Rejected when zero: granting to
+    ///        `address(0)` cannot be exploited, because nothing can call as the zero
+    ///        address, but it is always a mistake, and a grant that silently does
+    ///        nothing is worse than one that fails. Defence in depth, and cheaper
+    ///        than the SSTORE it prevents.
     /// @param expiry Unix seconds after which access lapses without any further call.
     ///        Must be strictly in the future (`ExpiryInPast`). Replaces any existing
     ///        expiry outright, so this can shorten a grant as well as extend it.
     function grant(address account, uint64 expiry) external onlyRole(GRANTER_ROLE) whenNotPaused {
+        if (account == address(0)) revert ZeroAddressArg();
         if (expiry <= block.timestamp) revert ExpiryInPast();
         expiryOf[account] = expiry;
         emit AccessGranted(account, expiry);
